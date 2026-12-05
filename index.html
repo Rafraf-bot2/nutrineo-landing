@@ -29,6 +29,7 @@
 <link rel="preload" href="assets/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="assets/fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="styles.css" />
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Organization", "name": "IGED", "legalName": "IGED", "url": "https://nutrineo.fit/", "logo": "https://nutrineo.fit/assets/apple-touch-icon.png", "email": "contact@nutrineo.fit", "address": {"@type": "PostalAddress", "streetAddress": "138 avenue Victor Hugo", "postalCode": "75116", "addressLocality": "Paris", "addressCountry": "FR"}, "identifier": {"@type": "PropertyValue", "propertyID": "SIRET", "value": "10793454900018"}, "brand": {"@type": "Brand", "name": "NutriNeo"}}</script>
 <style>
   /* ── Base ─────────────────────────────────────────────── */
   *, *::before, *::after { box-sizing: border-box; }
@@ -733,6 +734,7 @@
   .footer-inner .wordmark-img { height: 34px; }
   .footer-inner p { font: var(--weight-regular) var(--text-small)/var(--leading-small) var(--font-sans); color: var(--text-secondary); }
   .footer-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
+  .footer-company { flex-basis: 100%; }
   @media (max-width: 720px) { .footer-inner { flex-direction: column; align-items: flex-start; } }
 </style>
 </head>
@@ -759,6 +761,7 @@
       <a href="#comment">Comment ça marche</a>
       <a href="#produit">Le produit</a>
       <a href="#tarifs">Tarifs</a>
+      <a href="/societe/">La société</a>
       <a href="/compte/">Se connecter</a>
       <a href="/compte/?offre=decouverte" class="btn btn-primary">Commencer<span class="nav-cta-long"> gratuitement</span></a>
     </div>
@@ -1030,7 +1033,8 @@
 <footer>
   <div class="container footer-inner">
     <a class="wordmark" href="#" aria-label="NutriNeo, retour en haut"><img class="wordmark-img" src="assets/logo.svg" alt="NutriNeo" width="142" height="40" /></a>
-    <p class="footer-links"><span>© 2026 NutriNeo</span><a href="mailto:contact@nutrineo.fit">contact@nutrineo.fit</a><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><a href="/cgv/">CGV</a><a href="/suppression-compte/">Supprimer mon compte</a></p>
+    <p class="footer-links"><span>© 2026 NutriNeo</span><a href="mailto:contact@nutrineo.fit">contact@nutrineo.fit</a><a href="/societe/">La société</a><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><a href="/cgv/">CGV</a><a href="/suppression-compte/">Supprimer mon compte</a></p>
+    <p class="footer-company">NutriNeo est édité par <strong>IGED</strong>, SAS · SIRET 107 934 549 00018 · 138 avenue Victor Hugo, 75116 Paris, France</p>
   </div>
 </footer>
 
