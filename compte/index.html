@@ -23,6 +23,11 @@
   }
   .notice.is-error { background: var(--status-rejected-bg); color: var(--status-rejected-fg); }
   .notice:empty { display: none; }
+  .chosen {
+    margin: 0 0 var(--space-6); padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-lg); background: var(--surface-subtle);
+    font-size: var(--text-small); line-height: var(--leading-small); color: var(--text-primary);
+  }
 
   .tabs { display: flex; gap: var(--space-6); border-bottom: 1px solid var(--border-default); margin-bottom: var(--space-8); }
   .tab {
@@ -135,6 +140,7 @@
     </form>
 
     <form id="signup" role="tabpanel" aria-labelledby="tab-signup" novalidate hidden>
+      <p class="chosen" id="chosen" hidden></p>
       <div class="field-row">
         <div class="field">
           <label for="su-first">Prénom</label>
@@ -155,6 +161,7 @@
         <span class="hint" id="su-password-hint">6 caractères minimum.</span>
       </div>
       <button class="btn btn-primary" type="submit">Créer mon compte coach</button>
+      <p class="hint">En créant un compte, vous acceptez les <a href="/cgv/">CGV</a> et notre <a href="/confidentialite/">politique de confidentialité</a>.</p>
       <p class="hint">Ce compte sert aussi dans l’app NutriNeo. L’offre Découverte est gratuite, sans carte bancaire.</p>
     </form>
   </section>
@@ -354,7 +361,10 @@
 
   async function busy(button, fn) {
     button.disabled = true;
-    try { await fn(); } catch (e) { say(e.message || 'Une erreur est survenue. Réessayez.', true); }
+    try { await fn(); } catch (e) {
+      say(e.message || 'Une erreur est survenue. Réessayez.', true);
+      if (notice.getBoundingClientRect().top < 0) notice.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
     finally { button.disabled = false; }
   }
 
@@ -379,7 +389,13 @@
     if (!firstName || !lastName) { say('Indiquez votre prénom et votre nom.', true); return; }
     busy(f.querySelector('[type=submit]'), async () => {
       say('');
-      startSession(await firebase('signUp', { email: f.email.value.trim(), password: f.password.value, returnSecureToken: true }));
+      const email = f.email.value.trim();
+      try {
+        startSession(await firebase('signUp', { email, password: f.password.value, returnSecureToken: true }));
+      } catch (err) {
+        if (err.message === AUTH_ERRORS.EMAIL_EXISTS) { selectTab('signin'); $('si-email').value = email; $('si-password').focus(); }
+        throw err;
+      }
       session = { ...session, pendingProfile: { firstName, lastName } }; save(session);
       await refresh();
       if (!$('coach').hidden) say(`Votre compte coach est créé. L’app NutriNeo arrive bientôt\u00a0: on vous écrit à ${session.email} dès qu’elle est disponible. Vous vous y connecterez avec ce même email et ce mot de passe.`);
@@ -417,7 +433,16 @@
 
   // ── Start ───────────────────────────────────────────────
   renderPrices();
-  if (wanted === 'decouverte') selectTab('signup');
+  // Coming from the landing's pricing: new coaches create their account first, then pay from it
+  if (['decouverte', 'solo', 'pro'].includes(wanted)) selectTab('signup');
+  if (wanted === 'solo' || wanted === 'pro') {
+    const plan = wanted === 'solo' ? 'Solo' : 'Pro';
+    $('chosen').innerHTML = `Vous avez choisi <strong>${plan}, ${cycle === 'annual' ? 'annuel' : 'mensuel'}</strong> (${PRICES[wanted][cycle]}). `
+      + (payments
+        ? `Créez d’abord votre compte, puis réglez l’offre ${plan} sur cette page.`
+        : 'Le paiement en ligne ouvre bientôt\u00a0: d’ici là, votre compte démarre avec l’offre Découverte, gratuite.');
+    $('chosen').hidden = false;
+  }
 
   (async () => {
     const payment = params.get('paiement');
