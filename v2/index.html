@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<script>document.documentElement.classList.add('js');</script>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NutriNeo · Le suivi nutrition, entre vos séances</title>
+<meta name="robots" content="noindex, nofollow" />
+<meta name="description" content="Les repas de vos clients en photo, votre retour en un geste. Validez ou marquez à revoir avec une note : le suivi nutrition des coachs sportifs et nutrition, entre les séances." />
+<meta name="theme-color" content="#FCFBF9" />
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg" />
+<link rel="icon" type="image/png" sizes="48x48" href="../assets/favicon.png" />
+<link rel="alternate icon" href="../favicon.ico" sizes="any" />
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
+<link rel="preload" href="../assets/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="../assets/fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js" crossorigin />
+<link rel="stylesheet" href="../styles.css" />
+<style>
+  /* ── Base ─────────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--surface-canvas);
+    color: var(--text-primary);
+    font: var(--weight-regular) var(--text-body)/var(--leading-body) var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  img { max-width: 100%; display: block; }
+  a { color: inherit; text-decoration: none; }
+  h1, h2, h3, p { margin: 0; }
+  h1, h2, h3 { text-wrap: balance; font-family: var(--font-display); }
+  p { text-wrap: pretty; }
+
+  .container { max-width: 1120px; margin: 0 auto; padding: 0 var(--space-6); }
+
+  /* ── Icons · inline sprite, sized by font-size like the old web component ── */
+  .icon { width: 1em; height: 1em; flex-shrink: 0; fill: currentColor; display: inline-block; vertical-align: middle; }
+  .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+  /* ── Text links · underline thickens on hover ──────── */
+  main a:not(.btn), .footer-links a { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; transition: text-decoration-thickness .12s ease; }
+  main a:not(.btn):hover, .footer-links a:hover { text-decoration-thickness: 2px; }
+  @media (pointer: coarse) {
+    .nav .btn, .toggle-btn { min-height: 44px; }
+    .nav-login { display: inline-flex; align-items: center; min-height: 44px; }
+    .footer-links a, .wordmark, .skip-link { display: inline-flex; align-items: center; min-height: 44px; }
+  }
+
+  /* ── Keyboard & screen readers ──────────────────────── */
+  :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; border-radius: 4px; }
+  .dark-section :focus-visible, .cta-final :focus-visible { outline-color: var(--color-ink-inverse); }
+  .skip-link {
+    position: absolute; left: var(--space-4); top: -60px; z-index: 100;
+    background: var(--color-ink); color: var(--color-ink-inverse);
+    padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+    font: var(--weight-semibold) var(--text-small)/1 var(--font-sans);
+  }
+  .skip-link:focus { top: var(--space-4); }
+  .visually-hidden {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  /* ── Reveal on scroll (restrained) ────────────────────── */
+  .js .reveal { opacity: 0; transform: translateY(14px); transition: opacity .5s ease, transform .5s ease; }
+  .js .reveal.is-in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .js .reveal { opacity: 1; transform: none; transition: none; }
+    html { scroll-behavior: auto; }
+  }
+
+  /* ── Buttons (app Button.tsx: terracotta fill, radius 14) ─ */
+  .btn {
+    display: inline-flex; align-items: center; gap: var(--space-2);
+    font: var(--weight-semibold) var(--text-body)/1 var(--font-sans);
+    border-radius: var(--radius-lg);
+    padding: 14px var(--space-6);
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: transform .12s ease, background-color .12s ease, opacity .12s ease;
+  }
+  .btn:active { transform: scale(0.98); opacity: .75; }
+  .btn-primary { background: var(--color-primary); color: var(--color-primary-contrast); }
+  .btn-primary:hover { background: var(--color-primary-hover); }
+  .btn-ghost { border-color: var(--border-strong); color: var(--text-primary); background: var(--surface-card); }
+  .btn-ghost:hover { background: var(--surface-subtle); }
+  .btn-inverse { background: var(--surface-canvas); color: var(--color-primary); }
+  .btn-inverse:hover { opacity: .92; }
+
+  /* ── Wordmark (AnimatedWordmark: 2 N's terracotta) ────── */
+  .wordmark {
+    display: inline-flex; align-items: center;
+    font: var(--weight-extrabold) 23.5px/1 var(--font-display);
+    letter-spacing: -0.9px;
+    color: var(--text-strong);
+  }
+  .wordmark em { font-style: normal; color: var(--terracotta-800); }
+  .wordmark-img { display: block; height: 40px; width: auto; }
+
+  /* ── Nav · frosted glass (GlassSurface), dense enough to stay legible over the espresso section ── */
+  .nav {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(252, 251, 249, .86);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--glass-border);
+    box-shadow: var(--shadow-xs);
+  }
+  .nav-inner {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 68px;
+  }
+  .nav-links { display: flex; align-items: center; gap: var(--space-8); }
+  .nav-links a:not(.btn) {
+    font: var(--weight-medium) var(--text-small)/1 var(--font-sans);
+    color: var(--text-primary); transition: color .12s ease;
+  }
+  .nav-links a:not(.btn):hover { color: var(--text-brand); }
+  .nav .btn { padding: 10px var(--space-5); font-size: var(--text-small); }
+  /* Phone: logo, Connexion and the CTA only */
+  @media (max-width: 720px) {
+    .nav .wordmark-img { height: 32px; }
+    .nav-links { gap: var(--space-4); }
+    .nav-links a:not(.btn):not(.nav-login) { display: none; }
+    .nav-cta-long { display: none; }
+    .nav-links .btn { white-space: nowrap; padding-inline: var(--space-4); }
+  }
+  @media (max-width: 359px) { .nav-links .nav-login { display: none; } }
+
+  /* ══ Variante 3D · le téléphone raconte l'app au fil du scroll ══════════ */
+
+  /* ── Story · a sticky 3D stage under the chapters ─────── */
+  .story { position: relative; margin-top: -68px; }
+  .stage {
+    position: sticky; top: 0; z-index: 0;
+    height: 100vh; height: 100lvh;
+    overflow: hidden; pointer-events: none;
+  }
+  html:not(.js) .stage { display: none; }
+  .gl, .css3d { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* the phone's own silhouette casts the shadow, whatever its angle */
+  .gl { filter: drop-shadow(0 34px 38px rgba(36, 28, 21, .20)) drop-shadow(0 6px 10px rgba(36, 28, 21, .10)); }
+  .hud { position: absolute; inset: 0; }
+  .stage.is-booting .css3d, .stage.is-booting .gl, .stage.is-booting .hud, .stage.is-booting > .dev { opacity: 0; }
+  .css3d, .gl, .hud { transition: opacity .6s ease; }
+
+  section.chapter { padding: 0; }
+  .chapter { position: relative; z-index: 1; height: calc(var(--len, 220) * 1vh); pointer-events: none; }
+  .chapter a, .chapter button { pointer-events: auto; }
+  html:not(.js) .chapter { height: auto; }
+
+  /* Hero · first chapter, the phone waits on the right */
+  /* the chapters slide up over the stage; the stage leaves with the last one */
+  .ch-hero { --len: 100; display: flex; align-items: center; padding-top: 68px; margin-top: -100vh; margin-top: -100lvh; }
+  html:not(.js) .ch-hero { margin-top: 0; }
+  .ch-hero .container { width: 100%; }
+  .hero-copy { max-width: 560px; }
+  .hero h1 {
+    font: var(--weight-extrabold) clamp(38px, 5vw, 60px)/1.03 var(--font-display);
+    letter-spacing: -0.032em;
+    color: var(--text-strong);
+  }
+  .hero h1 em { font-style: normal; color: var(--terracotta-800); }
+  .hero .lede {
+    margin-top: var(--space-5);
+    font: var(--weight-regular) clamp(17px, 1.5vw, 20px)/1.5 var(--font-sans);
+    color: var(--text-secondary);
+    max-width: 44ch;
+  }
+  .hero-ctas { display: flex; gap: var(--space-3); margin-top: var(--space-8); flex-wrap: wrap; }
+  .hero-note {
+    margin-top: var(--space-4);
+    font: var(--weight-regular) var(--text-small)/var(--leading-small) var(--font-sans);
+    color: var(--text-secondary);
+    max-width: 46ch;
+  }
+  .scroll-cue {
+    display: inline-flex; align-items: center; gap: var(--space-2);
+    margin-top: var(--space-12);
+    font: var(--weight-medium) var(--text-small)/1 var(--font-sans);
+    color: var(--text-secondary);
+  }
+  .scroll-cue .icon { font-size: 16px; }
+  html:not(.js) .scroll-cue { display: none; }
+
+  /* Steps · the text sticks while the phone plays the step */
+  .step-copy {
+    position: sticky; top: 0;
+    height: 100vh; height: 100svh;
+    display: flex; align-items: center;
+  }
+  .step-copy .container { width: 100%; }
+  .step-text { max-width: 430px; will-change: opacity; }
+  .step-text h2 {
+    font: var(--weight-extrabold) clamp(30px, 3.2vw, 44px)/1.06 var(--font-display);
+    letter-spacing: -0.03em;
+    color: var(--text-strong);
+  }
+  .step-text p {
+    margin-top: var(--space-5);
+    font: var(--weight-regular) 18px/1.55 var(--font-sans);
+    color: var(--text-secondary);
+    max-width: 40ch;
+  }
+  html:not(.js) .step-copy { position: static; height: auto; padding: var(--space-16) 0; }
+
+  /* Floating glass pills around the phone (positioned by scene.js) */
+  .h-chip, .side-chip {
+    position: absolute; left: 0; top: 0;
+    display: inline-flex; align-items: center; gap: 10px;
+    background: var(--glass-fill);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-pill);
+    padding: 9px 16px 9px 9px;
+    box-shadow: var(--shadow-lg), 0 1px 0 rgba(255, 255, 255, .6) inset;
+    font: var(--weight-semibold) 14px/1.15 var(--font-sans);
+    color: var(--text-primary);
+    white-space: nowrap;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .h-chip small { display: block; margin-top: 2px; font: var(--weight-medium) 12px/1.2 var(--font-sans); color: var(--text-secondary); }
+  .h-chip .dot, .side-chip .dot {
+    width: 30px; height: 30px; flex: none;
+    display: grid; place-items: center;
+    border-radius: var(--radius-full);
+    background: var(--terracotta-100); color: var(--terracotta-800);
+    font-size: 16px;
+  }
+  .h-chip .dot.ink { background: var(--color-ink); color: var(--terracotta-300); }
+  .h-chip .count {
+    min-width: 22px; height: 22px; padding: 0 6px;
+    border-radius: 11px; background: var(--terracotta-800); color: var(--color-ink-inverse);
+    font: var(--weight-bold) 12px/22px var(--font-sans); text-align: center;
+  }
+  .side-chip { padding: 7px 14px 7px 7px; font-size: 13px; }
+  .side-chip .dot { width: 26px; height: 26px; font-size: 14px; }
+  .side-chip .dot.coach { background: var(--color-ink); color: var(--terracotta-300); }
+
+  /* Chapter bar · glass pill, one button per step */
+  .chapters {
+    position: fixed; z-index: 40; left: 50%; bottom: 22px;
+    display: flex; gap: 2px; padding: 4px;
+    background: var(--glass-fill);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-md);
+    transform: translate(-50%, 18px);
+    opacity: 0; visibility: hidden;
+    transition: opacity .3s ease, transform .3s ease, visibility .3s;
+  }
+  html:not(.js) .chapters { display: none; }
+  .chapters.is-on { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+  .chapters button {
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 0; background: transparent; cursor: pointer;
+    padding: 10px 16px; border-radius: var(--radius-pill);
+    font: var(--weight-semibold) var(--text-small)/1 var(--font-sans);
+    color: var(--text-secondary);
+    transition: background-color .2s ease, color .2s ease;
+  }
+  .chapters button:hover { color: var(--text-primary); }
+  .chapters button[aria-current="step"] { background: var(--color-ink); color: var(--color-ink-inverse); }
+  @media (pointer: coarse) { .chapters button { min-height: 44px; } }
+
+  /* ══ The device screen · the app's 393×852 points, drawn in HTML ══════ */
+  .dev {
+    position: absolute; top: 0; left: 0;
+    width: 393px; height: 852px;
+    transform-style: preserve-3d;
+    pointer-events: none;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  .dev-clip { position: absolute; inset: 0; border-radius: 52px; overflow: hidden; background: var(--color-canvas); }
+  .dev-pop { position: absolute; inset: 0; transform-style: preserve-3d; }
+  .dev-frame {
+    position: absolute; width: 421px; height: 880px; padding: 14px;
+    border-radius: 66px; background: #18120D;
+    box-shadow: inset 0 0 0 1.5px #4A3E34, 0 50px 90px -30px rgba(36, 28, 21, .45);
+    transform-style: preserve-3d;
+  }
+  .dev-frame > .dev { top: 14px; left: 14px; }
+  .dev .ic { width: 1em; height: 1em; fill: currentColor; display: block; flex: none; }
+  .dev img { display: block; }
+  .view { position: absolute; z-index: 1; inset: 0; overflow: hidden; background: var(--color-canvas); visibility: hidden; }
+
+  /* type ramp (client/src/theme/typography.ts) */
+  .d-h1 { font: 800 34px/38px var(--font-display); letter-spacing: -1px; color: var(--color-ink-strong); }
+  .d-h2 { font: 700 24px/29px var(--font-display); letter-spacing: -.6px; }
+  .d-h4 { font: 600 17px/23px var(--font-display); letter-spacing: -.4px; }
+  .d-body { font: 400 16px/24px var(--font-sans); }
+  .d-small { font: 400 14px/20px var(--font-sans); }
+  .d-cap { font: 600 12px/16px var(--font-sans); letter-spacing: .72px; text-transform: uppercase; }
+  .d-micro { font: 500 11px/14px var(--font-sans); letter-spacing: .22px; }
+  .d-sub { color: var(--color-ink-subtle); }
+
+  /* chrome */
+  .d-island { position: absolute; z-index: 30; top: 11px; left: 50%; width: 122px; height: 35px; margin-left: -61px; border-radius: 20px; background: #000; }
+  .d-sb { position: absolute; z-index: 29; top: 0; left: 0; right: 0; height: 54px; display: flex; align-items: center; justify-content: space-between; padding: 4px 34px 0 46px; font: 600 16.5px/1 var(--font-sans); letter-spacing: -.2px; color: var(--color-ink); }
+  .d-sb .icons { display: flex; gap: 6px; align-items: center; font-size: 17px; }
+  .d-sb .icons .ic:last-child { font-size: 25px; }
+  .d-sb.is-light { color: #fff; }
+  .d-home { position: absolute; z-index: 31; bottom: 8px; left: 50%; width: 136px; height: 5px; margin-left: -68px; border-radius: 3px; background: var(--color-ink); opacity: .9; }
+  .d-home.is-light { background: #fff; }
+  .d-flash { position: absolute; z-index: 28; inset: 0; background: #fff; opacity: 0; }
+  .d-glare {
+    position: absolute; z-index: 32; top: -10%; bottom: -10%; left: -60%; width: 220%;
+    background: linear-gradient(112deg, transparent 38%, rgba(255, 255, 255, .13) 47%, rgba(255, 255, 255, .03) 53%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .d-tabbar { position: absolute; z-index: 20; left: 0; right: 0; bottom: 34px; display: flex; justify-content: center; }
+  .d-tabbar .pill { display: flex; gap: 4px; padding: 8px; border-radius: 99px; background: #fff; border: 1px solid var(--color-border); box-shadow: var(--shadow-sm); }
+  .d-tabbar .tab { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 99px; color: var(--color-ink-subtle); font-size: 22px; }
+  .d-tabbar .tab.on { background: var(--terracotta-100); color: var(--terracotta-800); }
+  .d-tabbar .tab span { font: 500 11px/14px var(--font-sans); letter-spacing: .22px; }
+
+  .d-tag { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 44px; background: var(--terracotta-100); color: var(--terracotta-700); transition: background-color .18s ease, color .18s ease; }
+  .d-tag.on { background: var(--terracotta-800); color: var(--color-ink-inverse); }
+  .d-tag.out { background: #fff; border: 1px solid var(--terracotta-200); padding: 5px 11px; }
+  .d-tag.add { background: transparent; border: 1px dashed var(--terracotta-300); padding: 5px 11px; }
+  .d-tag .ic { font-size: 14px; }
+  .d-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+  .d-btn { display: flex; align-items: center; justify-content: center; height: 52px; border-radius: 14px; font: 500 16px/24px var(--font-sans); }
+  .d-btn.primary { background: var(--terracotta-800); color: var(--color-ink-inverse); }
+  .d-btn.ghost { color: var(--color-ink-subtle); padding: 0 16px; }
+  .d-av { display: grid; place-items: center; flex: none; border-radius: 50%; background: var(--color-muted); color: var(--color-ink-inverse); font: 400 14px/1 var(--font-sans); }
+  .d-av.coach { background: var(--terracotta-800); color: var(--terracotta-100); box-shadow: 0 0 0 2px var(--terracotta-400); }
+  .d-av.lg { width: 48px; height: 48px; font: 600 20px/1 var(--font-display); letter-spacing: -.5px; }
+  .d-toast {
+    position: absolute; left: 0; top: 0;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 9px 18px 9px 13px; border-radius: 99px;
+    background: var(--color-ink); color: var(--color-ink-inverse);
+    font: 500 15px/20px var(--font-sans);
+    box-shadow: 0 18px 30px -10px rgba(36, 28, 21, .5), var(--shadow-lg);
+    white-space: nowrap; opacity: 0;
+  }
+  .d-toast .ic { font-size: 19px; color: var(--terracotta-300); }
+  .d-touch {
+    position: absolute; left: 0; top: 0;
+    width: 48px; height: 48px; margin: -24px 0 0 -24px;
+    border-radius: 50%;
+    background: rgba(21, 15, 9, .24);
+    border: 2.5px solid rgba(255, 255, 255, .85);
+    box-shadow: 0 6px 16px rgba(21, 15, 9, .28);
+    opacity: 0;
+  }
+
+  /* 1 · client camera (CameraUploadScreen) */
+  .v-cam { background: var(--color-ink); }
+  .cam-bg { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(16px) brightness(.5) saturate(1.1); }
+  .cam-feed { position: absolute; left: -26px; top: 180px; width: 445px; height: 445px; -webkit-mask-image: radial-gradient(closest-side, #000 70%, transparent); mask-image: radial-gradient(closest-side, #000 70%, transparent); }
+  .cam-feed img { width: 100%; height: 100%; object-fit: cover; }
+  .cam-frame { position: absolute; left: 27.5px; top: 233px; width: 338px; height: 338px; }
+  .cam-frame i { position: absolute; width: 30px; height: 30px; border: 0 solid #FCFBF9; }
+  .cam-frame .tl { top: 0; left: 0; border-top-width: 3px; border-left-width: 3px; border-top-left-radius: 12px; }
+  .cam-frame .tr { top: 0; right: 0; border-top-width: 3px; border-right-width: 3px; border-top-right-radius: 12px; }
+  .cam-frame .bl { bottom: 0; left: 0; border-bottom-width: 3px; border-left-width: 3px; border-bottom-left-radius: 12px; }
+  .cam-frame .br { bottom: 0; right: 0; border-bottom-width: 3px; border-right-width: 3px; border-bottom-right-radius: 12px; }
+  .cam-hint { position: absolute; left: 0; right: 0; top: 598px; text-align: center; color: var(--color-ink-inverse); }
+  .cam-controls { position: absolute; left: 0; right: 0; top: 650px; height: 80px; display: flex; align-items: center; justify-content: space-around; padding: 0 32px; }
+  .cam-side { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; color: var(--color-ink-inverse); font-size: 24px; }
+  .cam-side.glass { background: rgba(36, 28, 21, .5); }
+  .shutter { width: 80px; height: 80px; border-radius: 50%; border: 4px solid var(--color-ink-inverse); display: grid; place-items: center; }
+  .shutter-in { width: 62px; height: 62px; border-radius: 50%; background: var(--color-ink-inverse); }
+
+  /* 1b · photo preview (PhotoPreview) */
+  .pv-photo { position: absolute; top: 54px; left: 0; width: 393px; height: 393px; overflow: hidden; }
+  .pv-photo img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.06); }
+  .pv-sheet { position: absolute; top: 447px; left: 0; right: 0; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+  .pv-group { display: flex; flex-direction: column; gap: 8px; }
+  .pv-note { background: #fff; border: 1px solid var(--color-border); border-radius: 10px; padding: 16px; min-height: 88px; color: var(--color-ink); }
+  .pv-note .ph { color: var(--color-muted); }
+  .caret { display: inline-block; width: 2px; height: 20px; margin-left: 1px; vertical-align: -4px; background: var(--terracotta-800); opacity: 0; }
+  .pv-actions { position: absolute; left: 20px; right: 20px; top: 716px; display: flex; align-items: center; gap: 12px; }
+  .pv-actions .primary { flex: 1; }
+
+  /* 2 · coach clients (CoachHistoryScreen) */
+  .cl-head { position: absolute; top: 54px; left: 0; right: 0; padding: 16px 20px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .cl-title { display: flex; align-items: center; justify-content: space-between; }
+  .invite { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border-radius: 99px; background: var(--terracotta-100); color: var(--terracotta-700); font: 400 14px/20px var(--font-sans); }
+  .invite .ic { font-size: 18px; }
+  .cl-count { color: var(--terracotta-800); }
+  .cl-list { position: absolute; top: 160px; left: 0; right: 0; border-top: 1px solid var(--color-border); }
+  .crow { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--color-border); background: var(--color-canvas); }
+  .crow .who { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .crow .name { font: 500 16px/24px var(--font-sans); }
+  .crow > img { width: 52px; height: 52px; flex: none; border-radius: 10px; object-fit: cover; }
+  .st-pending { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 99px; background: var(--status-pending-bg); color: var(--status-pending-fg); font: 500 11px/14px var(--font-sans); letter-spacing: .22px; white-space: nowrap; }
+  .st-pending::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--status-pending-dot); }
+  .st-ok { display: flex; align-items: center; gap: 4px; font: 400 14px/20px var(--font-sans); color: var(--color-ink-subtle); white-space: nowrap; }
+  .st-ok .ic { font-size: 13px; color: var(--status-valide); }
+  .lift-row { position: absolute; left: 0; width: 393px; overflow: hidden; }
+  .lift-row .crow { border-bottom: 0; background: #fff; }
+
+  /* 3 · coach queue (SwipeFeedScreen + SwipeCard) */
+  .q-head { position: absolute; top: 54px; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 12px; }
+  .q-count { display: flex; flex-direction: column; align-items: flex-end; }
+  .q-count .d-h2 { color: var(--color-ink-strong); }
+  .q-count .d-micro { color: var(--color-muted); margin-top: 2px; }
+  .q-deck { position: absolute; top: 136px; left: 20px; right: 20px; height: 480px; }
+  .scard { position: absolute; inset: 0; border-radius: 28px; overflow: hidden; background: var(--color-ink); box-shadow: var(--shadow-lg); }
+  .scard > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .scard .scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 65%; background: linear-gradient(to bottom, transparent 0%, rgba(36, 28, 21, .5) 55%, rgba(36, 28, 21, .86) 100%); }
+  .scard .top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; padding: 20px; color: var(--color-ink-inverse); }
+  .scard .who { display: flex; align-items: center; gap: 8px; }
+  .scard .who .d-av { width: 36px; height: 36px; }
+  .scard .timepill { background: rgba(20, 20, 18, .5); padding: 4px 12px; border-radius: 99px; }
+  .scard .bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 20px; display: flex; flex-direction: column; gap: 4px; color: var(--color-ink-inverse); }
+  .scard .bottom .d-micro { color: rgba(250, 250, 250, .72); }
+  .verdict { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; opacity: 0; }
+  .verdict .ring { width: 80px; height: 80px; border-radius: 50%; border: 3px solid var(--terracotta-800); display: grid; place-items: center; box-shadow: var(--shadow-md); }
+  .verdict .disc { width: 64px; height: 64px; border-radius: 50%; background: var(--terracotta-800); color: var(--color-ink-inverse); display: grid; place-items: center; font-size: 32px; }
+  .verdict.nope .ring { border-color: var(--accent-coral); }
+  .verdict.nope .disc { background: #fff; color: var(--accent-coral); }
+  .verdict .lbl { background: rgba(20, 20, 18, .5); color: var(--color-ink-inverse); padding: 4px 12px; border-radius: 99px; }
+  .q-actions { position: absolute; top: 640px; left: 0; right: 0; display: flex; justify-content: center; align-items: flex-end; gap: 48px; }
+  .q-act { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .q-btn { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; box-shadow: var(--shadow-sm); }
+  .q-btn.redo { background: #fff; border: 1px solid var(--color-border-strong); color: var(--accent-coral); font-size: 26px; }
+  .q-btn.ok { width: 72px; height: 72px; background: var(--terracotta-800); color: var(--color-ink-inverse); font-size: 34px; }
+
+  /* 4 · coach feedback (FeedbackModalScreen) */
+  .v-feedback { z-index: 5; }
+  .fb-photo { position: absolute; top: 0; left: 0; right: 0; height: 292px; overflow: hidden; }
+  .fb-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 52% 60%; transform: scale(1.1); transform-origin: 52% 62%; }
+  .fb-photo .shade { position: absolute; inset: 0 0 auto; height: 110px; background: linear-gradient(rgba(20, 20, 18, .42), transparent); }
+  .fb-back { position: absolute; left: 16px; top: 62px; width: 40px; height: 40px; border-radius: 20px; background: rgba(255, 255, 255, .92); display: grid; place-items: center; font-size: 24px; color: var(--color-ink); }
+  .fb-zoom { position: absolute; right: 16px; bottom: 40px; width: 34px; height: 34px; border-radius: 17px; background: rgba(20, 20, 18, .45); display: grid; place-items: center; font-size: 15px; color: var(--color-ink-inverse); }
+  .fb-sheet { position: absolute; top: 268px; left: 0; right: 0; bottom: 0; background: var(--color-canvas); border-radius: 20px 20px 0 0; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .fb-block { display: flex; flex-direction: column; gap: 8px; }
+  .fb-row { display: flex; justify-content: space-between; align-items: center; }
+  .fb-msg { border-left: 3px solid var(--terracotta-800); background: #fff; border-radius: 0 10px 10px 0; padding: 12px 16px; min-height: 84px; color: var(--color-ink); }
+  .fb-msg .ph { color: var(--color-muted); }
+
+  /* 5 · client thread (ClientConversationScreen) */
+  .th-scroll { position: absolute; left: 0; right: 0; bottom: 104px; display: flex; flex-direction: column; }
+  .day-pill { align-self: center; margin-bottom: 14px; padding: 4px 12px; border-radius: 99px; background: var(--color-surface-subtle); color: var(--color-ink-subtle); }
+  .th-meal { padding: 8px 16px 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .th-meal .ph { width: 220px; height: 220px; border-radius: 20px; overflow: hidden; }
+  .th-meal .ph img { width: 100%; height: 100%; object-fit: cover; }
+  .th-meta { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+  .th-st { display: flex; gap: 4px; align-items: center; }
+  .th-st .ic { font-size: 12px; }
+  .th-st.wait { color: var(--accent-amber); }
+  .th-st.redo { color: var(--accent-coral); }
+  .th-st[hidden] { display: none; }
+  .th-coach { padding: 4px 16px 6px; display: flex; gap: 8px; align-items: flex-end; }
+  .th-bubble-col { display: flex; flex-direction: column; gap: 4px; width: 288px; }
+  .th-bubble { background: var(--color-surface-subtle); border-radius: 20px 20px 20px 4px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .th-ref { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 10px; overflow: hidden; }
+  .th-ref .bar { width: 3px; align-self: stretch; background: var(--terracotta-800); }
+  .th-ref .txt { flex: 1; display: flex; flex-direction: column; gap: 4px; padding: 8px 0; }
+  .th-ref img { width: 56px; height: 56px; object-fit: cover; }
+  .th-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .th-fade { position: absolute; z-index: 9; left: 0; right: 0; top: 0; height: 150px; background: linear-gradient(var(--color-canvas) 62%, rgba(252, 251, 249, 0)); }
+  .th-head { position: absolute; z-index: 10; top: 58px; left: 16px; right: 16px; display: flex; align-items: center; }
+  .th-back { width: 40px; height: 40px; border-radius: 20px; background: #fff; border: 1px solid var(--color-border); display: grid; place-items: center; box-shadow: var(--shadow-sm); font-size: 22px; }
+  .th-title { flex: 1; display: flex; justify-content: center; padding-right: 40px; }
+  .th-pill { display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px 8px; background: #fff; border: 1px solid var(--color-border); border-radius: 99px; box-shadow: var(--shadow-sm); }
+  .th-pill .d-av { width: 32px; height: 32px; }
+  .th-input { position: absolute; left: 16px; right: 16px; bottom: 34px; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; background: #fff; border: 1px solid var(--color-border); border-radius: 28px; box-shadow: var(--shadow-sm); }
+  .th-input .d-body { flex: 1; color: var(--color-muted); padding: 6px 0; }
+  .th-send { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; color: var(--color-ink-disabled); font-size: 20px; }
+
+  /* pop layer · things that rise out of the glass */
+  .float-tag { position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 44px; background: var(--terracotta-800); color: var(--color-ink-inverse); box-shadow: 0 18px 36px -10px rgba(122, 46, 21, .55), var(--shadow-md); opacity: 0; white-space: nowrap; }
+  .float-tag .ic { font-size: 15px; }
+
+  /* ── Phones & tablets ─────────────────────────────────── */
+  @media (max-width: 879px) {
+    .ch-hero { align-items: flex-start; padding-top: calc(68px + var(--space-8)); }
+    .hero h1 { font-size: clamp(34px, 9vw, 44px); }
+    .hero .lede { font-size: 17px; }
+    .hero-ctas { margin-top: var(--space-6); }
+    .scroll-cue { display: none; }
+    .step-copy { align-items: flex-end; padding-bottom: calc(var(--space-8) + env(safe-area-inset-bottom)); }
+    .step-text h2 { font-size: clamp(24px, 6.6vw, 30px); }
+    .step-text p { margin-top: var(--space-3); font-size: 16px; line-height: 1.5; }
+    .h-chip { display: none; }
+    .chapters {
+      left: auto; right: 6px; top: 50%; bottom: auto;
+      flex-direction: column; gap: 0; padding: 4px;
+      transform: translate(10px, -50%);
+    }
+    .chapters.is-on { transform: translate(0, -50%); }
+    .chapters button { width: 28px; height: 28px; min-height: 28px; padding: 0; font-size: 0; }
+    .chapters button::after { content: ''; width: 7px; height: 7px; border-radius: 4px; background: var(--color-border-strong); transition: height .2s ease, background-color .2s ease; }
+    .chapters button[aria-current="step"] { background: transparent; }
+    .chapters button[aria-current="step"]::after { height: 18px; background: var(--terracotta-800); }
+  }
+
+  /* ── Sections ─────────────────────────────────────────── */
+  section { padding: var(--space-24) 0; }
+  .section-head { max-width: 620px; margin-bottom: var(--space-16); }
+  .section-head h2 {
+    font: var(--weight-extrabold) clamp(28px, 3.4vw, 38px)/1.12 var(--font-display);
+    letter-spacing: -0.028em;
+    color: var(--text-strong);
+    margin-top: var(--space-3);
+  }
+  .section-head p {
+    margin-top: var(--space-4);
+    color: var(--text-secondary);
+    font-size: 18px; line-height: 1.5;
+  }
+  /* ── Photo band · full-bleed strip, glass pills over it ── */
+  .photo-band { padding: 0; position: relative; }
+  .band-track {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    height: 340px;
+  }
+  .band-cell { position: relative; overflow: hidden; }
+  .band-cell img { width: 100%; height: 100%; object-fit: cover; }
+  .band-cell::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(transparent 55%, rgba(21, 15, 9, .35));
+  }
+  .band-pill {
+    position: absolute; z-index: 2;
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--glass-fill);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-pill);
+    padding: 8px 13px;
+    box-shadow: var(--shadow-sm);
+    font: var(--weight-semibold) var(--text-micro)/1 var(--font-sans);
+    letter-spacing: var(--tracking-caption);
+    text-transform: uppercase;
+    color: var(--color-ink);
+    white-space: nowrap;
+  }
+  .band-pill .icon { font-size: 14px; }
+  .band-pill.p-time { top: var(--space-5); left: var(--space-5); }
+  .band-pill.p-status { bottom: var(--space-5); right: var(--space-5); }
+  .band-pill.p-status.ok .icon { color: var(--status-valide); }
+  .band-pill.p-status.wait .icon { color: var(--accent-amber); }
+  .band-pill.p-status.redo .icon { color: var(--accent-coral); }
+  @media (max-width: 880px) {
+    .band-track { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(2, 1fr); height: 480px; }
+    .band-cell:nth-child(n+5) { display: none; }
+  }
+  /* ── Tarifs · editorial columns, hairline rules ───────── */
+  .pricing-head {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: var(--space-8); flex-wrap: wrap;
+    margin-bottom: var(--space-16);
+  }
+  .pricing-head .section-head { margin-bottom: 0; }
+
+  .billing-toggle {
+    display: flex; width: fit-content; align-items: center; gap: 2px;
+    padding: 4px;
+    background: var(--glass-fill);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-md);
+  }
+  .toggle-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    border: none; background: transparent; cursor: pointer;
+    padding: 10px 20px;
+    border-radius: var(--radius-pill);
+    font: var(--weight-semibold) var(--text-small)/1 var(--font-sans);
+    color: var(--text-secondary);
+    transition: background-color .16s ease, color .16s ease;
+  }
+  .toggle-btn.is-active { background: var(--color-ink); color: var(--color-ink-inverse); }
+  .save-badge {
+    background: var(--terracotta-100); color: var(--terracotta-900);
+    border-radius: var(--radius-pill);
+    padding: 3px 8px;
+    font: var(--weight-bold) var(--text-micro)/1 var(--font-sans);
+  }
+
+  .plans { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: var(--space-20); align-items: stretch; }
+  .plan { position: relative; display: flex; flex-direction: column; }
+  /* divider sits in the middle of the gap so all three columns keep equal widths */
+  .plan + .plan::before {
+    content: '';
+    position: absolute; top: 0; bottom: 0; left: calc(var(--space-20) / -2);
+    border-left: 1px solid var(--border-default);
+  }
+
+  .plan-name {
+    font: var(--weight-semibold) var(--text-h3)/var(--leading-h3) var(--font-display);
+    letter-spacing: var(--tracking-h3);
+    color: var(--text-strong);
+  }
+  .plan-price { margin-top: var(--space-6); min-height: 88px; }
+  .price-row { display: none; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+  .price-row.is-shown { display: flex; }
+  .price-amount {
+    font: var(--weight-extrabold) 44px/1 var(--font-display);
+    letter-spacing: -0.03em;
+    color: var(--text-strong);
+  }
+  .price-suffix { font: var(--weight-medium) var(--text-small)/1 var(--font-sans); color: var(--text-secondary); }
+  .price-note { display: block; width: 100%; margin-top: 6px; font-size: var(--text-small); color: var(--text-secondary); }
+  .plan-cap {
+    margin-top: var(--space-2);
+    font: var(--weight-semibold) 18px/1.35 var(--font-sans);
+    color: var(--text-primary);
+  }
+  .guarantees {
+    list-style: none; margin: var(--space-10) 0 0; padding: var(--space-6) 0;
+    border-top: 1px solid var(--border-default); border-bottom: 1px solid var(--border-default);
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-6) var(--space-20);
+  }
+  .guarantees strong {
+    display: block;
+    font: var(--weight-semibold) var(--text-h4)/var(--leading-h4) var(--font-display);
+    letter-spacing: var(--tracking-h4);
+    color: var(--text-strong);
+  }
+  .guarantees span { display: block; margin-top: var(--space-1); font-size: var(--text-small); line-height: var(--leading-small); color: var(--text-secondary); }
+  .plans-shared {
+    margin-top: var(--space-12);
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-4) var(--space-20);
+  }
+  .plans-shared ul, .plans-shared p { grid-column: 2 / span 2; }
+  .plans-shared h3 {
+    font: var(--weight-semibold) var(--text-h4)/var(--leading-h4) var(--font-display);
+    letter-spacing: var(--tracking-h4);
+  }
+  .plans-shared ul {
+    list-style: none; margin: 0; padding: 0;
+    display: grid; gap: var(--space-3);
+  }
+  .plans-shared li { position: relative; padding-left: var(--space-4); font-size: var(--text-small); line-height: var(--leading-small); }
+  .plans-shared li::before { content: ''; position: absolute; left: 0; top: 7px; width: 6px; height: 6px; border-radius: var(--radius-full); background: var(--text-secondary); }
+  .plans-shared p { font-size: var(--text-small); color: var(--text-secondary); }
+  @media (max-width: 880px) {
+    .plans-shared, .guarantees { grid-template-columns: 1fr; }
+    .plans-shared ul, .plans-shared p { grid-column: 1; }
+  }
+  .plan .btn { margin-top: var(--space-8); justify-content: center; }
+  .pricing-footnote {
+    margin-top: var(--space-16);
+    color: var(--text-secondary); font-size: var(--text-small);
+  }
+  .pricing-footnote a { color: var(--text-brand); }
+  @media (max-width: 880px) {
+    .plans { grid-template-columns: 1fr; max-width: 440px; }
+    .plan-price { min-height: 0; }
+    .plan + .plan { margin-top: var(--space-10); padding-top: var(--space-10); border-top: 1px solid var(--border-default); }
+    .plan + .plan::before { display: none; }
+  }
+
+  /* ── FAQ · hairline accordion ─────────────────────────── */
+  .faq { border-top: 1px solid var(--border-default); }
+  .faq-inner { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: var(--space-20); }
+  .faq h2 {
+    margin: 0;
+    font: var(--weight-extrabold) clamp(28px, 3.4vw, 38px)/1.12 var(--font-display);
+    letter-spacing: -0.028em; color: var(--text-strong);
+  }
+  .faq-list { grid-column: 2 / span 2; border-top: 1px solid var(--border-default); }
+  .faq details { border-bottom: 1px solid var(--border-default); }
+  .faq summary {
+    display: flex; justify-content: space-between; align-items: center; gap: var(--space-4);
+    padding: var(--space-5) 0; cursor: pointer; list-style: none;
+    font: var(--weight-semibold) var(--text-h4)/var(--leading-h4) var(--font-display);
+    letter-spacing: var(--tracking-h4); color: var(--text-strong);
+  }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after {
+    content: "+"; flex-shrink: 0; font: var(--weight-regular) 24px/1 var(--font-sans);
+    color: var(--text-secondary); transition: transform 200ms ease;
+  }
+  .faq details[open] summary::after { transform: rotate(45deg); }
+  .faq details p { margin: 0; padding-bottom: var(--space-6); max-width: 60ch; color: var(--text-secondary); }
+  .faq details a { color: var(--text-brand); }
+  @media (max-width: 880px) {
+    .faq-inner { grid-template-columns: 1fr; row-gap: var(--space-8); }
+    .faq-list { grid-column: 1; }
+  }
+  /* ── Manifesto · oat inset ────────────────────────────── */
+  .manifesto { background: var(--surface-subtle); border-top: 1px solid var(--border-default); border-bottom: 1px solid var(--border-default); }
+  .manifesto-inner {
+    display: grid; grid-template-columns: 1.3fr 1fr;
+    gap: var(--space-16); align-items: end;
+  }
+  .manifesto h2 {
+    font: var(--weight-extrabold) clamp(30px, 3.6vw, 44px)/1.08 var(--font-display);
+    letter-spacing: -0.03em;
+    color: var(--text-strong);
+  }
+  .manifesto h2 em { display: block; font-style: normal; }
+  .manifesto-lede {
+    max-width: 46ch;
+    font: var(--weight-regular) 18px/1.55 var(--font-sans);
+    color: var(--text-secondary);
+  }
+  @media (max-width: 880px) { .manifesto-inner { grid-template-columns: 1fr; gap: var(--space-8); } }
+
+  /* ── Final CTA · terracotta ───────────────────────────── */
+  .cta-final { background: var(--color-primary); color: var(--color-ink-inverse); }
+  .cta-inner {
+    display: grid; grid-template-columns: 1fr auto;
+    gap: var(--space-12); align-items: end;
+  }
+  .cta-copy { max-width: 560px; }
+  .cta-actions { display: grid; justify-items: start; gap: var(--space-4); }
+  @media (max-width: 880px) { .cta-inner { grid-template-columns: 1fr; gap: var(--space-8); } }
+  .cta-final h2 {
+    font: var(--weight-extrabold) clamp(30px, 4vw, 46px)/1.08 var(--font-display);
+    letter-spacing: -0.03em;
+  }
+  .cta-final p { margin-top: var(--space-5); color: var(--color-ink-inverse); font-size: var(--text-h4); line-height: 1.45; }
+  .cta-final .cta-sub { font-size: var(--text-small); color: var(--color-ink-inverse); }
+
+  /* ── Footer ───────────────────────────────────────────── */
+  footer { padding: var(--space-10) 0; }
+  .footer-inner {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: var(--space-4); flex-wrap: wrap;
+  }
+  .footer-inner .wordmark-img { height: 34px; }
+  .footer-inner p { font: var(--weight-regular) var(--text-small)/var(--leading-small) var(--font-sans); color: var(--text-secondary); }
+  .footer-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
+  .footer-company { flex-basis: 100%; }
+  @media (max-width: 720px) { .footer-inner { flex-direction: column; align-items: flex-start; } }
+  section.photo-band, .photo-band, #tarifs, .faq, .manifesto, .cta-final, footer { position: relative; z-index: 1; background-color: var(--surface-canvas); }
+  .manifesto { background-color: var(--surface-subtle); }
+  .cta-final { background-color: var(--color-primary); }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<a class="skip-link" href="#contenu">Aller au contenu</a>
+<svg class="sprite" aria-hidden="true" focusable="false">
+<symbol id="i-cellular" viewBox="0 -448 512 512"><path d="M417 -367Q419 -368 449 -367.5Q479 -367 483 -366Q490 -361 494 -353Q496 -349 496 -192L496 -35L494 -30Q490 -22 481 -18Q477 -16 448 -16Q419 -16 415 -18Q406 -22 402 -30L400 -35L400 -192Q400 -349 402 -353Q407 -364 417 -367L417 -367ZM288 -286Q291 -287 321 -287Q351 -287 355 -285Q362 -282 366 -274Q367 -271 368 -153Q368 -54 367.5 -42Q367 -30 361 -24Q358 -20 353.5 -18Q349 -16 320 -16Q291 -16 287 -18Q278 -22 274 -30L272 -35L272 -152Q272 -269 273 -271Q277 -282 288 -286L288 -286ZM160 -222Q163 -223 193 -223Q223 -223 227 -221Q234 -218 238 -210Q239 -207 240 -121Q240 -49 239.5 -39.5Q239 -30 233 -24Q230 -20 225.5 -18Q221 -16 192 -16Q163 -16 158 -18Q150 -22 146 -31Q144 -35 144 -120Q144 -205 145 -207Q149 -218 160 -222L160 -222ZM32 -158Q32 -158 32 -158Q35 -159 65 -159Q90 -159 95 -158.5Q100 -158 105 -153Q108 -150 109.5 -146.5Q111 -143 112 -89Q112 -44 111 -36.5Q110 -29 105 -24Q102 -20 97.5 -18Q93 -16 64 -16Q35 -16 30 -18Q22 -22 18 -31Q16 -35 16 -88Q16 -141 17 -143Q21 -154 32 -158L32 -158Z"/></symbol>
+<symbol id="i-wifi" viewBox="0 -448 512 512"><path d="M219 -374Q230 -375 253.5 -375Q277 -375 288 -375Q393 -366 469 -306Q502 -280 510 -263Q514 -256 510 -249Q509 -247 489.5 -227.5Q470 -208 466 -206Q460 -203 453 -206Q451 -207 441 -216Q386 -270 310 -285Q285 -290 256 -290Q227 -290 202 -285Q126 -270 71 -216Q61 -207 59 -206Q52 -203 46 -206Q42 -208 22.5 -227.5Q3 -247 2 -249Q-2 -256 2 -263Q10 -280 43 -306Q117 -365 219 -374L219 -374ZM234 -249Q345 -257 405 -197Q427 -176 422 -164Q421 -161 401.5 -142Q382 -123 378 -122Q372 -119 366 -122Q363 -123 356 -129Q331 -152 295 -161Q256 -171 217 -161Q181 -152 156 -129Q149 -123 146 -122Q140 -119 134 -122Q130 -123 110.5 -142Q91 -161 90 -164Q86 -174 99 -189Q132 -228 191 -242Q213 -248 234 -249L234 -249ZM242 -127Q242 -127 242 -127Q282 -132 312 -112Q328 -101 333 -91Q336 -84 333 -78Q331 -75 298.5 -43.5Q266 -12 263 -10Q256 -6 249 -10Q246 -12 213.5 -43.5Q181 -75 179 -78Q176 -84 179 -91Q180 -94 187.5 -101Q195 -108 200 -112Q219 -124 242 -127L242 -127Z"/></symbol>
+<symbol id="i-battery-full" viewBox="0 -448 512 512"><path d="M70 -319Q71 -320 235 -320L398 -320L405 -317Q419 -313 430 -302Q441 -291 445 -277L448 -270L448 -192L448 -114L445 -107Q440 -93 430 -82Q419 -71 405 -67L398 -64L235 -64Q97 -64 79 -64.5Q61 -65 50 -71Q42 -74 34 -83Q22 -95 18 -110Q16 -117 16 -192Q16 -267 18 -274Q22 -289 34 -301Q42 -310 50 -313.5Q58 -317 63 -318Q67 -319 70 -319L70 -319ZM399 -285L395 -287L233 -287Q71 -287 67 -286Q56 -282 51 -270L48 -265L48 -192L48 -119L51 -114Q58 -99 74 -96Q80 -96 236 -96L392 -96L397 -98Q408 -102 413 -113L415 -117L415 -192L415 -267L413 -271Q408 -280 399 -285L399 -285ZM86 -265Q90 -265 235 -265L379 -265L383 -263Q391 -259 393 -251Q394 -248 394 -192Q394 -136 393 -133Q392 -129 387.5 -124.5Q383 -120 379 -120Q374 -119 232 -119Q90 -119 85 -120Q78 -121 73 -128L70 -132L70 -192L70 -252L73 -256Q78 -263 86 -265L86 -265ZM473 -244Q473 -244 473 -244Q480 -247 487 -244Q493 -241 495 -235Q496 -233 496 -192Q496 -151 495 -149Q491 -139 480 -139Q469 -139 465 -149Q464 -151 464 -192Q464 -233 465 -235Q467 -241 473 -244L473 -244Z"/></symbol>
+<symbol id="i-checkmark" viewBox="0 -448 512 512"><path d="M411 -335Q411 -335 411 -335Q416 -337 420 -335Q428 -333 431 -325Q434 -317 429.5 -311Q425 -305 313 -177.5Q201 -50 199 -50Q194 -47 188 -49Q184 -50 133.5 -100.5Q83 -151 81 -153Q77 -162 83 -169Q91 -180 103 -174Q105 -173 148 -130Q148 -130 191 -87L193 -90Q195 -92 299.5 -211.5Q404 -331 406 -332.5Q408 -334 411 -335L411 -335Z"/></symbol>
+<symbol id="i-checkmark-circle" viewBox="0 -448 512 512"><path d="M242 -399Q312 -404 370 -366Q387 -354 403 -338Q453 -289 463 -216Q464 -209 464 -192Q464 -175 463 -168Q453 -95 403 -45Q353 5 280 15Q273 16 256 16Q239 16 232 15Q159 5 109 -45Q59 -95 50 -167Q40 -242 82 -306Q110 -347 151.5 -371.5Q193 -396 242 -399L242 -399ZM359 -286Q359 -286 359 -286Q352 -289 345 -286Q342 -284 274 -204Q220 -140 218.5 -138Q217 -136 194.5 -161Q172 -186 168.5 -189Q165 -192 160.5 -192Q156 -192 154 -191Q148 -189 145 -183Q144 -181 144 -176Q144 -171 146 -169Q148 -164 178 -131.5Q208 -99 210 -98Q214 -96 217 -96Q223 -96 232 -105.5Q241 -115 296 -181Q365 -262 366 -265Q369 -271 367 -277Q365 -283 359 -286L359 -286Z"/></symbol>
+<symbol id="i-pencil" viewBox="0 -448 512 512"><path d="M418 -399Q425 -400 431 -399Q447 -397 456.5 -383.5Q466 -370 464 -355Q461 -343 449 -330Q440 -321 437 -319Q425 -311 414 -319Q411 -320 397.5 -334Q384 -348 382 -351Q378 -357 380 -366Q381 -373 394 -385Q407 -398 418 -399L418 -399ZM349 -338Q349 -338 349 -338Q354 -341 359.5 -340.5Q365 -340 368 -338Q371 -337 386 -322.5Q401 -308 402 -305Q404 -302 404 -296Q404 -295 405 -294Q405 -288 391 -273Q377 -258 291 -172Q272 -153 262 -143Q262 -143 122 -4L99 6Q76 16 70 16Q61 16 54.5 9.5Q48 3 48 -6Q48 -12 58 -35Q58 -35 68 -58L206 -197Q345 -336 349 -338L349 -338Z"/></symbol>
+<symbol id="i-albums-outline" viewBox="0 -448 512 512"><path d="M140 -383Q141 -384 257 -384L374 -384L377 -381Q383 -376 384 -370Q385 -356 371 -353Q367 -352 256 -352Q145 -352 141 -353Q129 -355 128.5 -367Q128 -379 140 -383L140 -383ZM108 -336Q111 -336 257 -336L404 -336L408 -334Q416 -329 416 -320Q416 -311 408 -306L405 -304L256 -304L107 -304L104 -306Q91 -314 98 -328Q101 -334 108 -336L108 -336ZM80 -286Q85 -287 255.5 -287.5Q426 -288 431 -286Q443 -283 452 -273Q461 -263 463 -251Q464 -246 464 -144Q464 -60 463.5 -46Q463 -32 459 -25Q453 -11 439 -4Q433 -2 429 -1Q424 0 256 0Q88 0 83 -1Q79 -2 73 -4Q59 -11 53 -25Q49 -32 48.5 -46Q48 -60 48 -144Q48 -246 49 -251Q51 -263 60 -273Q69 -283 80 -286L80 -286ZM425 -254Q425 -254 425 -254Q422 -256 256 -256Q90 -256 87 -254.5Q84 -253 82.5 -250.5Q81 -248 80 -145Q80 -145 80 -41L82 -38Q84 -36 86 -34Q86 -34 89 -32L256 -32L423 -32L426 -34Q428 -36 430 -38Q430 -38 432 -41L432 -145Q431 -248 429.5 -250.5Q428 -253 425 -254L425 -254Z"/></symbol>
+<symbol id="i-people-outline" viewBox="0 -448 512 512"><path d="M320 -366Q338 -370 357 -365Q379 -360 394.5 -344.5Q410 -329 416 -307Q418 -299 418 -285Q418 -271 416 -263Q409 -234 389 -215Q378 -205 367 -200Q352 -192 336 -192Q306 -192 284 -215Q266 -232 259 -252Q246 -293 263.5 -326Q281 -359 320 -366L320 -366ZM141 -336Q145 -336 145 -336Q153 -337 167 -333Q184 -328 196 -316Q216 -296 216 -266Q216 -232 192 -208Q163 -179 128 -191Q91 -204 80 -247Q75 -267 80 -284Q85 -306 102 -320Q118 -334 141 -336L141 -336ZM349 -334Q324 -340 306 -327Q288 -314 286 -291Q285 -276 290 -263Q296 -244 311 -233Q326 -222 341 -224Q356 -227 368 -240Q380 -253 384 -271Q389 -289 383 -304Q374 -329 349 -334L349 -334ZM157 -303Q147 -305 136 -302Q122 -299 115 -287Q109 -277 110 -263Q111 -249 118 -239Q131 -219 149 -220Q167 -221 178 -243.5Q189 -266 180 -284Q173 -298 157 -303L157 -303ZM123 -168Q131 -169 151 -168.5Q171 -168 178 -167Q207 -161 216 -154Q218 -153 220 -149Q224 -141 219.5 -133.5Q215 -126 206 -126Q202 -126 196 -129Q157 -144 115 -133Q77 -124 59 -98Q50 -85 50 -81Q50 -80 104 -80Q149 -80 155.5 -79.5Q162 -79 166 -75Q173 -67 169 -58Q166 -51 158 -49Q155 -48 95 -48L35 -48L30 -51Q21 -55 17 -66Q13 -79 25 -103Q32 -117 43 -128Q73 -161 123 -168L123 -168ZM315 -159Q322 -160 343 -159Q364 -158 369 -157Q426 -148 461 -113Q482 -91 492 -63Q495 -53 495 -45Q495 -37 493 -32Q488 -22 478 -18Q474 -16 336.5 -16Q199 -16 195 -18Q185 -21 179 -32Q176 -38 176 -45Q177 -69 198 -98Q211 -115 228 -127Q266 -154 315 -159L315 -159ZM363 -126Q363 -126 363 -126Q357 -127 342 -127.5Q327 -128 323 -128Q289 -124 267 -113Q237 -99 221 -75Q212 -61 210 -50Q210 -50 209 -48L336 -48Q463 -48 463 -49Q463 -53 455 -68Q430 -115 363 -126L363 -126Z"/></symbol>
+<symbol id="i-person-outline" viewBox="0 -448 512 512"><path d="M237 -414Q255 -417 274 -414Q307 -409 330 -386Q362 -354 360 -307Q359 -280 346 -254Q337 -235 321 -220Q301 -201 276 -194Q256 -189 236 -194Q210 -201 189 -223Q163 -249 154 -286Q152 -295 152 -310Q152 -325 154 -334Q160 -363 179 -384Q203 -408 237 -414L237 -414ZM275 -381Q259 -386 244 -383Q222 -380 207 -366Q181 -342 184 -304Q186 -285 195 -268Q208 -240 232 -230Q270 -213 302 -246Q328 -273 328 -311Q328 -330 321 -344Q307 -373 275 -381L275 -381ZM228 -158Q237 -159 255.5 -159Q274 -159 283 -158Q328 -153 365 -134Q448 -93 463 -10Q464 -2 464 4Q459 28 437 32Q431 32 256 32Q81 32 75 32Q53 28 48 4Q48 -2 49 -10Q64 -93 147 -134Q184 -153 228 -158L228 -158ZM272 -127Q272 -127 272 -127Q208 -132 155.5 -103Q103 -74 86 -24Q80 -8 80 -2Q80 0 256 0Q432 0 432 -2Q432 -14 421 -37Q403 -75 363.5 -99Q324 -123 272 -127L272 -127Z"/></symbol>
+<symbol id="i-person-add-outline" viewBox="0 -448 512 512"><path d="M269 -414Q275 -416 290 -415Q316 -415 337 -404Q352 -396 364 -384Q388 -359 392 -321Q396 -275 367 -236Q350 -212 324.5 -200.5Q299 -189 274 -193Q236 -200 210 -234Q184 -268 184 -311Q184 -339 195 -361Q217 -404 269 -414L269 -414ZM307 -382Q291 -386 273 -383Q251 -379 236 -364Q218 -345 216 -317Q214 -274 243 -245Q263 -224 288 -224Q306 -224 322.5 -235.5Q339 -247 349 -268Q359 -287 360 -308Q360 -319 359 -326Q355 -347 341 -361.5Q327 -376 307 -382L307 -382ZM80 -286Q85 -289 91.5 -287.5Q98 -286 101 -281L104 -277L104 -255L104 -232L127 -232L149 -232L153 -229Q160 -224 159.5 -215.5Q159 -207 152 -202Q148 -200 126 -200L104 -200L104 -177L104 -155L101 -151Q94 -140 82 -145Q75 -148 73 -156Q72 -159 72 -179L72 -200L51 -200Q31 -200 28 -201Q20 -203 17 -210Q12 -222 23 -229L27 -232L49 -232L72 -232L72 -254Q72 -276 74 -279.5Q76 -283 80 -286L80 -286ZM260 -158Q270 -159 287.5 -159Q305 -159 315 -158Q379 -151 425.5 -117.5Q472 -84 489 -33Q500 1 491 17Q486 26 476 30L471 32L288 32L105 32L100 30Q90 26 85 17Q76 1 87 -33Q104 -84 150.5 -117.5Q197 -151 260 -158L260 -158ZM314 -126Q314 -126 314 -126Q291 -129 275 -127Q243 -125 220 -117Q140 -90 117 -23Q112 -5 112 -1Q112 0 135.5 0Q159 0 199.5 0Q240 0 288 0Q336 0 376.5 0Q417 0 440.5 0Q464 0 464 -1Q464 -5 459 -23Q443 -70 395 -99Q360 -121 314 -126L314 -126Z"/></symbol>
+<symbol id="i-camera-outline" viewBox="0 -448 512 512"><path d="M202 -367Q204 -368 258 -367.5Q312 -367 316 -366Q327 -362 334 -354Q337 -351 350.5 -329Q364 -307 368 -305.5Q372 -304 405 -304Q438 -304 444 -302Q469 -297 478 -271L480 -264L480 -160L480 -56L478 -49Q474 -38 464 -29Q455 -20 444 -17Q438 -16 256 -16Q74 -16 68 -17Q43 -24 34 -49L32 -56L32 -160L32 -264L34 -271Q39 -285 51.5 -294.5Q64 -304 79 -304L83 -304L84 -310Q85 -319 89 -324Q94 -328 112 -328Q128 -328 131 -326Q140 -322 140 -309Q140 -305 140 -304.5Q140 -304 142 -304Q146 -306 161 -329Q175 -351 178 -354Q186 -364 202 -367L202 -367ZM257 -336Q205 -336 202 -333Q201 -332 188 -311Q172 -286 165 -281Q157 -275 150.5 -274Q144 -273 113 -272Q83 -272 77.5 -271.5Q72 -271 68.5 -267Q65 -263 64.5 -251.5Q64 -240 64 -160Q64 -61 65 -58Q68 -52 74 -49Q77 -48 256 -48Q435 -48 438 -49Q444 -52 447 -58Q448 -61 448 -160Q448 -240 447.5 -251.5Q447 -263 443.5 -267Q440 -271 435 -271.5Q430 -272 400 -272L363 -273L358 -275Q348 -279 341 -286Q337 -290 323.5 -311.5Q310 -333 307.5 -334.5Q305 -336 257 -336L257 -336ZM247 -271Q275 -274 298 -262Q312 -255 324 -244Q351 -216 351.5 -177Q352 -138 325 -110Q297 -80 256 -80Q214 -80 185.5 -111Q157 -142 161 -184Q162 -198 167 -211Q176 -236 198 -252.5Q220 -269 247 -271L247 -271ZM269 -238Q269 -238 269 -238Q248 -243 229 -234Q195 -217 192.5 -180Q190 -143 222 -122Q228 -118 236 -115Q244 -112 256 -112Q268 -112 276 -115Q299 -123 311 -144Q321 -161 319.5 -181Q318 -201 306 -216Q291 -234 269 -238L269 -238Z"/></symbol>
+<symbol id="i-images-outline" viewBox="0 -448 512 512"><path d="M48 -414Q54 -415 226 -415L397 -415L404 -413Q418 -408 429 -397Q448 -378 448 -348L448 -336L454 -336Q474 -334 489 -322Q504 -310 510 -290Q512 -285 512 -155Q512 -44 511.5 -29Q511 -14 505 -3Q502 6 493.5 14Q485 22 478 25Q467 31 450 31.5Q433 32 296.5 32Q160 32 142.5 31.5Q125 31 115 26Q100 18 90 3.5Q80 -11 80 -26L80 -31L67 -32Q54 -32 50 -33Q32 -38 18.5 -51.5Q5 -65 1 -83Q0 -90 0 -224Q0 -358 1 -365Q5 -383 17.5 -396Q30 -409 48 -414L48 -414ZM390 -383Q386 -384 223.5 -384Q61 -384 57 -383Q42 -380 35 -365L33 -361L33 -225Q32 -90 34 -86Q39 -71 55 -66Q60 -64 70 -64L80 -64L80 -173Q80 -264 80.5 -277.5Q81 -291 86 -301Q98 -325 123 -333Q127 -334 134.5 -335Q142 -336 279 -336L416 -336L415 -348Q415 -361 413 -365Q406 -380 390 -383L390 -383ZM463 -301L458 -303L297 -304Q136 -304 132 -302Q123 -299 118 -292Q113 -285 112.5 -275Q112 -265 112 -188Q112 -96 112.5 -96Q113 -96 158.5 -136.5Q204 -177 208 -180Q218 -186 230 -187Q239 -187 244 -186Q253 -184 259.5 -178.5Q266 -173 291 -149Q324 -117 336 -105L350 -91L363 -104Q381 -121 390 -124Q404 -129 417 -125Q425 -123 431 -119Q437 -115 460 -96L480 -79L479 -181L479 -283L477 -287Q472 -297 463 -301L463 -301ZM363 -274Q372 -276 382 -274Q387 -273 394 -270Q407 -263 414 -249.5Q421 -236 419 -222Q417 -207 406 -196Q395 -185 380 -182Q352 -178 335.5 -200.5Q319 -223 331 -248Q335 -257 344.5 -264.5Q354 -272 363 -274L363 -274ZM380 -241Q368 -247 360 -235Q358 -233 359 -228Q360 -214 373 -214Q381 -214 385 -220Q389 -225 387 -232Q386 -238 380 -241L380 -241ZM240 -153Q235 -156 229 -154Q225 -153 165 -100L112 -53L112 -38Q112 -23 115 -18Q120 -7 130 -3L134 0L197 0L259 0L293 -34L327 -68L285 -110Q242 -152 240 -153L240 -153ZM411 -93Q411 -93 411 -93Q407 -95 401 -94Q397 -93 339 -35Q339 -35 304 0L379 0Q440 0 450 -0.5Q460 -1 465 -4Q474 -10 478 -19Q480 -24 480 -31Q480 -31 480 -38L447 -65Q415 -92 411 -93L411 -93Z"/></symbol>
+<symbol id="i-restaurant-outline" viewBox="0 -448 512 512"><path d="M393 -430Q396 -432 401 -432Q409 -431 413 -425Q417 -419 415 -412Q414 -408 371.5 -365Q329 -322 326 -316Q321 -306 320 -287Q320 -271 317 -265.5Q314 -260 306 -251Q292 -237 282 -241.5Q272 -246 272 -256Q272 -263 281 -272L288 -279L288 -286Q288 -317 302 -338Q306 -344 347.5 -386Q389 -428 393 -430L393 -430ZM54 -416Q58 -417 62 -416Q65 -415 253 -227Q441 -39 445 -34Q456 -17 452 4Q447 27 428.5 39Q410 51 388 47Q379 45 370 39Q365 36 316.5 -13.5Q268 -63 265 -68Q259 -78 258 -94Q257 -103 255.5 -106Q254 -109 246 -116Q239 -123 235.5 -124Q232 -125 224 -123Q198 -118 176 -132Q170 -136 127 -179Q85 -221 72.5 -234.5Q60 -248 51 -263Q30 -296 24.5 -330.5Q19 -365 31 -390Q42 -414 54 -416L54 -416ZM433 -390Q436 -392 441 -391.5Q446 -391 449.5 -388.5Q453 -386 454 -383Q457 -377 455 -370Q454 -367 412 -325Q370 -283 367 -282Q352 -275 346 -290Q343 -296 346 -303Q347 -305 388.5 -347Q430 -389 433 -390L433 -390ZM419 -13Q417 -18 238.5 -196.5Q60 -375 59 -373Q51 -359 57 -331Q62 -308 74 -286Q83 -271 94.5 -258Q106 -245 149 -202Q192 -160 196 -157Q206 -153 219 -155Q227 -156 235 -156Q253 -155 273 -135Q282 -126 285 -120Q290 -110 290 -96Q290 -90 291.5 -86.5Q293 -83 340 -35.5Q387 12 390 14Q399 18 408 14Q416 10 419 2Q422 -6 419 -13L419 -13ZM474 -351Q480 -353 487 -350Q493 -348 495 -341.5Q497 -335 494 -329Q492 -325 450 -283.5Q408 -242 402 -238Q381 -224 350 -224L343 -224L336 -217Q327 -208 320 -208Q310 -208 305 -218Q303 -224 306 -231Q308 -236 316 -243Q324 -250 329.5 -252.5Q335 -255 351 -256Q373 -257 383 -263Q387 -266 429 -308Q471 -350 474 -351L474 -351ZM119 -133Q119 -133 119 -133Q123 -136 129 -135Q140 -135 144 -123Q145 -117 140 -110.5Q135 -104 97.5 -66.5Q60 -29 54 -22.5Q48 -16 48 -8Q48 1 55 8Q68 23 84 12Q87 10 139 -41.5Q191 -93 193 -94Q200 -98 207 -94Q210 -92 212.5 -89Q215 -86 215 -80.5Q215 -75 213 -71.5Q211 -68 157.5 -14.5Q104 39 97 42Q85 48 70 48Q48 47 32.5 31.5Q17 16 16 -6Q16 -21 22 -33Q25 -40 70.5 -85.5Q116 -131 119 -133L119 -133Z"/></symbol>
+<symbol id="i-chevron-back" viewBox="0 -448 512 512"><path d="M322 -359Q322 -359 322 -359Q329 -361 337 -357.5Q345 -354 349 -347Q355 -336 349 -325Q348 -322 283 -257Q283 -257 218 -192L283 -127Q348 -62 349 -59Q353 -52 351 -44Q350 -35 342.5 -29Q335 -23 326 -24Q319 -25 309 -34Q299 -43 239 -103Q178 -164 169 -174Q160 -184 160 -192Q160 -200 168.5 -209.5Q177 -219 237 -279Q309 -352 313.5 -355Q318 -358 322 -359L322 -359Z"/></symbol>
+<symbol id="i-expand" viewBox="0 -448 512 512"><path d="M76 -383Q77 -384 136 -384Q195 -384 198 -382Q207 -378 207.5 -368.5Q208 -359 200 -354L196 -352L157 -352L119 -351L171 -300Q223 -248 223 -244Q225 -237 222 -232Q219 -226 213 -225Q210 -224 209 -224Q208 -224 204 -224.5Q200 -225 148 -277L97 -329L96 -291L96 -252L94 -248Q89 -240 81 -240Q73 -240 67 -247L64 -250L64 -312L64 -373L67 -377Q70 -381 76 -383L76 -383ZM314 -382Q317 -384 377 -384L438 -384L441 -381Q444 -378 446 -376Q448 -374 448 -312L448 -250L445 -247Q439 -239 431 -240Q423 -241 418 -248L416 -252L416 -291L415 -329L364 -277Q312 -225 308 -224.5Q304 -224 303 -224Q302 -224 299 -225Q293 -226 290 -232Q287 -237 289 -244Q289 -248 341 -300L393 -351L355 -352L316 -352L312 -354Q304 -359 304.5 -368.5Q305 -378 314 -382L314 -382ZM215 -158Q222 -155 223 -149Q224 -146 224 -145Q224 -144 223.5 -140Q223 -136 171 -84.5Q119 -33 119 -32.5Q119 -32 158 -32L197 -32L200 -29Q213 -22 206 -9Q204 -6 201 -3L198 0L138 0Q78 0 75 -1Q72 -2 68.5 -5.5Q65 -9 64.5 -12Q64 -15 64 -74L64 -134L67 -137Q72 -144 80 -144Q89 -144 94 -136L96 -132L96 -93L97 -55L147 -106Q198 -157 200.5 -158Q203 -159 208 -159.5Q213 -160 215 -158L215 -158ZM297 -159Q297 -159 297 -159Q299 -159 303.5 -159.5Q308 -160 310.5 -159Q313 -158 364 -106Q364 -106 415 -55L416 -93Q416 -132 418 -135Q422 -144 432 -144Q440 -144 445 -137Q445 -137 448 -134L448 -74Q448 -15 447.5 -12Q447 -9 443.5 -5.5Q440 -2 437 -1Q434 0 374 0Q374 0 314 0L311 -3Q308 -6 306 -9Q299 -22 312 -29Q312 -29 315 -32L354 -32Q393 -32 393 -32.5Q393 -33 341 -84.5Q289 -136 289 -140Q286 -152 297 -159L297 -159Z"/></symbol>
+<symbol id="i-add" viewBox="0 -448 512 512"><path d="M248 -349Q248 -349 248 -349Q253 -353 259.5 -351.5Q266 -350 270 -344Q270 -344 272 -341L272 -275L272 -208L338 -208L404 -208L408 -206Q416 -201 416 -192Q416 -183 408 -178Q408 -178 405 -176L339 -176L272 -176L272 -109L272 -43L270 -40Q265 -32 256 -32Q247 -32 242 -40Q242 -40 240 -43L240 -109L240 -176L173 -176L107 -176L104 -178Q96 -183 96 -192Q96 -201 103 -205Q103 -205 107 -208L173 -208L240 -208L240 -275L240 -341L242 -344Q244 -347 248 -349L248 -349Z"/></symbol>
+<symbol id="i-time-outline" viewBox="0 -448 512 512"><path d="M241 -399Q256 -400 269 -399Q351 -394 407 -335Q452 -287 462 -220Q464 -210 464 -192Q464 -174 462 -164Q454 -109 421 -66Q405 -43 382 -27Q339 6 284 14Q274 16 256 16Q238 16 228 14Q173 6 130 -27Q107 -43 91 -66Q58 -109 50 -164Q48 -174 48 -192Q48 -210 50 -220Q58 -274 91 -318Q107 -340 130 -357Q181 -395 241 -399L241 -399ZM284 -366Q278 -367 261.5 -367.5Q245 -368 240 -367Q212 -364 193 -356Q149 -339 119.5 -303Q90 -267 82 -219Q81 -210 81 -192Q81 -174 82 -165Q89 -122 114 -88Q139 -54 178 -34Q214 -16 256 -16Q298 -16 334 -34Q372 -54 397 -87.5Q422 -121 430 -164Q431 -173 431 -191.5Q431 -210 430 -219Q420 -279 378 -319Q338 -356 284 -366L284 -366ZM252 -335Q252 -335 252 -335Q258 -337 263.5 -334Q269 -331 271 -324Q272 -321 272 -257Q272 -257 272 -192L314 -192Q355 -192 359 -190Q372 -184 367 -170Q364 -162 355 -160Q350 -160 301 -160Q301 -160 252 -160L248 -162Q244 -165 242 -168Q242 -168 240 -171L240 -246Q240 -321 241 -324Q243 -333 252 -335L252 -335Z"/></symbol>
+<symbol id="i-arrow-up" viewBox="0 -448 512 512"><path d="M249 -371Q249 -371 249 -371Q258 -374 267 -369Q271 -367 345.5 -292Q420 -217 422 -212Q424 -207 424 -204Q424 -196 418 -189Q408 -176 392 -181Q388 -183 334.5 -236Q281 -289 280.5 -289Q280 -289 280 -159Q280 -159 279 -29L277 -25Q273 -17 264 -14Q256 -11 248 -14Q239 -17 235 -25Q235 -25 233 -29L232 -160L232 -291L178 -237Q124 -183 120 -181Q104 -176 94 -189Q88 -196 88 -204Q88 -207 89.5 -212Q91 -217 165.5 -291.5Q240 -366 243 -368Q246 -370 249 -371L249 -371Z"/></symbol>
+<symbol id="i-arrow-forward" viewBox="0 -448 512 512"><path d="M262 -359Q262 -359 262 -359Q270 -361 279 -357Q283 -355 357.5 -280Q432 -205 434 -200Q436 -195 436 -191Q435 -183 426 -173Q417 -163 356 -103Q281 -28 276 -26Q271 -24 268 -24Q260 -24 253 -30Q240 -40 245 -56Q247 -60 300 -113.5Q353 -167 353 -167.5Q353 -168 223 -168Q223 -168 93 -169L90 -171Q82 -174 79 -181Q74 -190 77 -199.5Q80 -209 89 -213Q89 -213 93 -215L224 -216L354 -216L301 -270Q247 -323 246 -327Q242 -337 246.5 -346.5Q251 -356 262 -359L262 -359Z"/></symbol>
+<symbol id="i-arrow-down" viewBox="0 -448 512 512"><path d="M249 -371Q249 -371 249 -371Q257 -373 265 -369.5Q273 -366 277 -359Q277 -359 279 -355L280 -225Q280 -95 280.5 -95Q281 -95 334.5 -148Q388 -201 393 -203Q402 -205 410.5 -201Q419 -197 422 -188Q425 -180 422 -172Q420 -167 345 -92Q285 -31 275 -22Q265 -13 257 -12Q253 -12 248 -14Q243 -16 168 -90Q107 -151 98 -161Q89 -171 88 -179Q87 -193 101 -201Q109 -206 119 -203Q124 -201 178 -147Q178 -147 232 -93L232 -223Q232 -352 233 -355Q237 -366 249 -371L249 -371Z"/></symbol>
+<symbol id="i-refresh" viewBox="0 -448 512 512"><path d="M254 -406Q254 -406 254 -406Q258 -407 264 -404Q266 -403 308.5 -360.5Q351 -318 351.5 -314Q352 -310 352 -309Q352 -308 351.5 -305.5Q351 -303 308 -260Q265 -217 262 -215Q256 -213 250 -215Q240 -219 240 -230Q240 -235 245 -241Q250 -247 271 -268Q280 -277 286 -283Q292 -289 295 -292.5Q298 -296 298 -296Q297 -297 273 -298Q239 -298 221 -293Q185 -284 157.5 -258Q130 -232 119 -197Q105 -152 119 -110Q134 -65 171.5 -37.5Q209 -10 256 -10Q303 -10 341 -38Q379 -66 393 -111Q398 -127 399 -146Q400 -158 402 -162Q404 -166 410 -169Q416 -171 422 -169Q432 -164 432 -150Q432 -126 423 -99Q410 -60 380.5 -30.5Q351 -1 312 13Q256 31 200 13Q152 -3 120 -42Q88 -81 81 -131Q79 -153 81 -174Q87 -219 112.5 -255.5Q138 -292 179 -312Q204 -324 231 -328Q240 -330 263 -330Q286 -330 290 -329Q290 -329 295 -328L268 -355Q247 -376 243.5 -381Q240 -386 240 -391Q240 -395 243.5 -399.5Q247 -404 251 -405Q253 -405 254 -406L254 -406Z"/></symbol>
+</svg>
+
+<!-- ══ Nav · frosted glass ══ -->
+<nav class="nav">
+  <div class="container nav-inner">
+    <a class="wordmark" href="#"><img class="wordmark-img" src="../assets/logo.svg" alt="NutriNeo" width="142" height="40" /></a>
+    <div class="nav-links">
+      <a href="#comment">Comment ça marche</a>
+      <a href="#tarifs">Tarifs</a>
+      <a href="/compte/" class="nav-login">Connexion</a>
+      <a href="/compte/?offre=decouverte" class="btn btn-primary">Commencer<span class="nav-cta-long">gratuitement</span></a>
+    </div>
+  </div>
+</nav>
+
+<main id="contenu">
+<div class="story" id="story">
+
+  <!-- ══ Scène 3D · le téléphone (Three.js + écran HTML posé en 3D) ══ -->
+  <div class="stage is-booting" aria-hidden="true">
+    <canvas class="gl" id="gl"></canvas>
+    <div class="css3d" id="css3d"></div>
+    <div class="hud">
+      <span class="h-chip" id="hChip1"><span class="dot ink"><svg class="icon"><use href="#i-restaurant-outline"/></svg></span><span>Hugo a envoyé son déjeuner<small>Aujourd’hui · 13:05</small></span></span>
+      <span class="h-chip" id="hChip2"><span class="dot"><svg class="icon"><use href="#i-albums-outline"/></svg></span>File d’attente <span class="count">3</span></span>
+      <span class="h-chip" id="hChip3"><span class="dot"><svg class="icon"><use href="#i-checkmark-circle"/></svg></span><span>Repas validé<small>Camille · déjeuner</small></span></span>
+      <span class="side-chip" id="sideChip"><span class="dot" id="sideDot"><svg class="icon"><use href="#i-camera-outline" id="sideIcon"/></svg></span><span id="sideLabel">Côté client</span></span>
+    </div>
+
+    <!-- L'écran du téléphone : les valeurs de l'app (393×852 points) -->
+    <div class="dev" id="dev">
+      <div class="dev-clip">
+
+        <!-- 1 · Client · appareil photo -->
+        <div class="view v-cam" id="vCam">
+          <img class="cam-bg" src="../assets/meals/boeuf-680.webp" alt="" />
+          <div class="cam-feed" id="camFeed"><img src="../assets/meals/boeuf-680.webp" alt="" /></div>
+          <div class="cam-frame"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
+          <span class="cam-hint d-small">Cadrez votre repas dans le carré.</span>
+          <div class="cam-controls">
+            <span class="cam-side glass"><svg class="ic"><use href="#i-images-outline"/></svg></span>
+            <span class="shutter" id="shutter"><span class="shutter-in" id="shutterIn"></span></span>
+            <span class="cam-side"></span>
+          </div>
+          <div class="d-tabbar"><div class="pill">
+            <span class="tab on"><svg class="ic"><use href="#i-camera-outline"/></svg><span>Repas</span></span>
+            <span class="tab"><svg class="ic"><use href="#i-restaurant-outline"/></svg></span>
+            <span class="tab"><svg class="ic"><use href="#i-person-outline"/></svg></span>
+          </div></div>
+        </div>
+
+        <!-- 1b · Client · aperçu avant envoi -->
+        <div class="view v-preview" id="vPreview">
+          <div class="pv-photo"><img src="../assets/meals/boeuf-680.webp" alt="" /></div>
+          <div class="pv-sheet" id="pvSheet">
+            <div class="pv-group">
+              <span class="d-cap d-sub">Moment du repas</span>
+              <div class="d-tags"><span class="d-tag d-cap">Petit-déj</span><span class="d-tag d-cap" id="pvLunch">Déjeuner</span><span class="d-tag d-cap">Dîner</span><span class="d-tag d-cap">Collation</span></div>
+            </div>
+            <div class="pv-group">
+              <span class="d-cap d-sub">Note pour le coach</span>
+              <div class="pv-note d-body"><span class="ph" id="pvPh">Quelque chose à signaler ?</span><span id="pvNote"></span><i class="caret" id="pvCaret"></i></div>
+            </div>
+          </div>
+          <div class="pv-actions"><span class="d-btn ghost">Reprendre</span><span class="d-btn primary" id="pvSend">Envoyer au coach</span></div>
+        </div>
+
+        <!-- 2 · Coach · clients -->
+        <div class="view v-clients" id="vClients">
+          <div class="cl-head">
+            <div class="cl-title"><span class="d-h1">Clients</span><span class="invite"><svg class="ic"><use href="#i-person-add-outline"/></svg>1 place</span></div>
+            <span class="cl-count d-small">3 repas à examiner</span>
+          </div>
+          <div class="cl-list" id="clList">
+            <div class="crow" data-lift><span class="d-av lg">C</span><div class="who"><span class="name">Camille</span><span class="st-pending">1 repas en attente</span></div><img src="../assets/meals/bowl-96.webp" alt="" /></div>
+            <div class="crow" data-lift><span class="d-av lg">H</span><div class="who"><span class="name">Hugo</span><span class="st-pending">1 repas en attente</span></div><img src="../assets/meals/boeuf-96.webp" alt="" /></div>
+            <div class="crow" data-lift><span class="d-av lg">T</span><div class="who"><span class="name">Thomas</span><span class="st-pending">1 repas en attente</span></div><img src="../assets/meals/saumon-96.webp" alt="" /></div>
+            <div class="crow"><span class="d-av lg">L</span><div class="who"><span class="name">Léa</span><span class="st-ok"><svg class="ic"><use href="#i-checkmark"/></svg>À jour · aujourd’hui</span></div><img src="../assets/meals/petit-dej-96.webp" alt="" /></div>
+            <div class="crow"><span class="d-av lg">I</span><div class="who"><span class="name">Inès</span><span class="st-ok"><svg class="ic"><use href="#i-checkmark"/></svg>À jour · hier</span></div><img src="../assets/meals/grillade-riz-96.webp" alt="" /></div>
+            <div class="crow"><span class="d-av lg">N</span><div class="who"><span class="name">Nora</span><span class="st-ok"><svg class="ic"><use href="#i-checkmark"/></svg>À jour · lundi</span></div><img src="../assets/meals/smoothie-bowl-96.webp" alt="" /></div>
+            <div class="crow"><span class="d-av lg">S</span><div class="who"><span class="name">Sami</span><span class="st-ok"><svg class="ic"><use href="#i-checkmark"/></svg>À jour · lundi</span></div><img src="../assets/meals/shakshuka-96.webp" alt="" /></div>
+          </div>
+          <div class="d-tabbar"><div class="pill">
+            <span class="tab" id="tabQueue"><svg class="ic"><use href="#i-albums-outline"/></svg></span>
+            <span class="tab on"><svg class="ic"><use href="#i-people-outline"/></svg><span>Clients</span></span>
+            <span class="tab"><svg class="ic"><use href="#i-person-outline"/></svg></span>
+          </div></div>
+        </div>
+
+        <!-- 3 · Coach · à examiner -->
+        <div class="view v-queue" id="vQueue">
+          <div class="q-head">
+            <span class="d-h1">À examiner</span>
+            <span class="q-count"><span class="d-h2" id="qCount">3</span><span class="d-micro">EN ATTENTE</span></span>
+          </div>
+          <div class="q-deck">
+            <div class="scard" id="cardC">
+              <img src="../assets/meals/saumon-680.webp" alt="" style="object-position: 50% 72%" /><div class="scrim"></div>
+              <div class="top"><div class="who"><span class="d-av">T</span><span class="d-h4">Thomas</span></div><span class="timepill d-cap">Déjeuner</span></div>
+              <div class="bottom"><span class="d-h4">Saumon grillé, légumes croquants</span><span class="d-micro">Aujourd’hui · 13:20</span></div>
+            </div>
+            <div class="scard" id="cardB">
+              <img src="../assets/meals/boeuf-680.webp" alt="" /><div class="scrim"></div>
+              <div class="top"><div class="who"><span class="d-av">H</span><span class="d-h4">Hugo</span></div><span class="timepill d-cap">Déjeuner</span></div>
+              <div class="bottom"><span class="d-h4">Bœuf sauté et salade, après ma séance</span><span class="d-micro">Aujourd’hui · 13:05</span></div>
+              <div class="verdict nope" id="nopeB"><div class="ring"><div class="disc"><svg class="ic"><use href="#i-pencil"/></svg></div></div><span class="lbl d-micro">À REVOIR</span></div>
+            </div>
+            <div class="scard" id="cardA">
+              <img src="../assets/meals/bowl-680.webp" alt="" /><div class="scrim"></div>
+              <div class="top"><div class="who"><span class="d-av">C</span><span class="d-h4">Camille</span></div><span class="timepill d-cap">Déjeuner</span></div>
+              <div class="bottom"><span class="d-h4">Bowl pois chiches, avocat et patate douce</span><span class="d-micro">Aujourd’hui · 12:40</span></div>
+              <div class="verdict" id="likeA"><div class="ring"><div class="disc"><svg class="ic"><use href="#i-checkmark"/></svg></div></div><span class="lbl d-micro">VALIDÉ</span></div>
+            </div>
+          </div>
+          <div class="q-actions">
+            <div class="q-act"><span class="q-btn redo"><svg class="ic"><use href="#i-pencil"/></svg></span><span class="d-cap d-sub">À revoir</span></div>
+            <div class="q-act"><span class="q-btn ok"><svg class="ic"><use href="#i-checkmark"/></svg></span><span class="d-cap d-sub">Valider</span></div>
+          </div>
+          <div class="d-tabbar"><div class="pill">
+            <span class="tab on"><svg class="ic"><use href="#i-albums-outline"/></svg><span>À examiner</span></span>
+            <span class="tab"><svg class="ic"><use href="#i-people-outline"/></svg></span>
+            <span class="tab"><svg class="ic"><use href="#i-person-outline"/></svg></span>
+          </div></div>
+        </div>
+
+        <!-- 4 · Coach · le retour -->
+        <div class="view v-feedback" id="vFeedback">
+          <div class="fb-photo"><img src="../assets/meals/boeuf-680.webp" alt="" /><div class="shade"></div>
+            <span class="fb-back"><svg class="ic"><use href="#i-chevron-back"/></svg></span>
+            <span class="fb-zoom"><svg class="ic"><use href="#i-expand"/></svg></span>
+          </div>
+          <div class="fb-sheet">
+            <div class="fb-block">
+              <span class="d-cap" style="color: var(--terracotta-700)">Déjeuner · 13:05</span>
+              <span class="d-h1" style="font-size: 30px; line-height: 34px">Bœuf sauté et salade, après ma séance</span>
+            </div>
+            <div class="fb-block">
+              <div class="fb-row"><span class="d-cap d-sub">Ce qui peut aider</span><span class="d-cap" style="color: var(--terracotta-700)">Modifier</span></div>
+              <div class="d-tags">
+                <span class="d-tag d-cap">Bon choix</span><span class="d-tag d-cap">Portion à réduire</span><span class="d-tag d-cap">Plus de protéines</span><span class="d-tag d-cap">Moins transformé</span><span class="d-tag d-cap" id="fbTag1">Plus de légumes</span><span class="d-tag d-cap" id="fbTag2">Hydratation</span><span class="d-tag d-cap add"><svg class="ic"><use href="#i-add"/></svg>Nouveau tag</span>
+              </div>
+            </div>
+            <div class="fb-block">
+              <div class="fb-row">
+                <span style="display: flex; align-items: center; gap: 8px"><span class="d-av coach" style="width: 24px; height: 24px; font: 600 10px/1 var(--font-sans); box-shadow: 0 0 0 1px var(--terracotta-400)">M</span><span class="d-cap d-sub">Ton message</span></span>
+                <span class="d-micro" style="color: var(--status-valide)" id="fbCount">0/200</span>
+              </div>
+              <div class="fb-msg d-body"><span class="ph" id="fbPh">Tes retours ici</span><span id="fbMsg"></span><i class="caret" id="fbCaret"></i></div>
+            </div>
+            <span class="d-btn primary" id="fbSend">Envoyer le message</span>
+          </div>
+        </div>
+
+        <!-- 5 · Client · son fil avec le coach -->
+        <div class="view v-thread" id="vThread">
+          <div class="th-scroll" id="thScroll">
+            <span class="day-pill d-micro">Aujourd’hui</span>
+            <div class="th-meal">
+              <div class="ph"><img src="../assets/meals/boeuf-680.webp" alt="" /></div>
+              <div class="th-meta d-micro"><span class="d-sub">Déjeuner</span><span style="color: var(--color-muted)">·</span>
+                <span class="th-st wait" id="thWait"><svg class="ic"><use href="#i-time-outline"/></svg>En attente</span>
+                <span class="th-st redo" id="thRedo" hidden><svg class="ic"><use href="#i-refresh"/></svg>À revoir</span>
+              </div>
+              <span class="d-micro" style="color: var(--color-muted)">13:05</span>
+            </div>
+            <div class="th-coach" id="thCoach">
+              <span class="d-av coach" style="width: 32px; height: 32px">ML</span>
+              <div class="th-bubble-col">
+                <span class="d-micro d-sub" style="margin-bottom: 4px">Manon</span>
+                <div class="th-bubble">
+                  <div class="th-ref"><span class="bar"></span><span class="txt"><span class="d-micro" style="color: var(--terracotta-800)">Déjeuner · 13:05</span><span class="d-micro d-sub">Photo du repas</span></span><img src="../assets/meals/boeuf-96.webp" alt="" /></div>
+                  <span class="d-micro d-sub">Un retour pour t’aider à progresser</span>
+                  <span class="d-small">Bonne base ! Ajoute une portion de légumes et un grand verre d’eau, surtout après ta séance.</span>
+                  <div class="th-tags"><span class="d-tag out d-cap">Plus de légumes</span><span class="d-tag out d-cap">Hydratation</span></div>
+                </div>
+                <span class="d-micro" style="color: var(--color-muted)">13:40</span>
+              </div>
+            </div>
+          </div>
+          <div class="th-fade"></div>
+          <div class="th-head">
+            <span class="th-back"><svg class="ic"><use href="#i-chevron-back"/></svg></span>
+            <div class="th-title"><div class="th-pill"><span class="d-av coach">ML</span><span style="display: flex; flex-direction: column"><span class="d-h4">Manon Lefèvre</span><span class="d-micro d-sub">Votre coach</span></span></div></div>
+          </div>
+          <div class="th-input"><span class="d-body">Écrire un message…</span><span class="th-send"><svg class="ic"><use href="#i-arrow-up"/></svg></span></div>
+        </div>
+
+        <div class="d-flash" id="flash"></div>
+        <div class="d-island"></div>
+        <div class="d-sb" id="sb"><span id="sbTime">13:05</span><span class="icons"><svg class="ic"><use href="#i-cellular"/></svg><svg class="ic"><use href="#i-wifi"/></svg><svg class="ic"><use href="#i-battery-full"/></svg></span></div>
+        <div class="d-home" id="home"></div>
+        <div class="d-glare" id="glare"></div>
+      </div>
+
+      <!-- Calque « pop » : ce qui sort de l'écran en 3D -->
+      <div class="dev-pop" id="pop">
+        <span class="d-toast" id="toastSent"><svg class="ic"><use href="#i-checkmark-circle"/></svg>Repas envoyé</span>
+        <span class="d-toast" id="toastOk"><svg class="ic"><use href="#i-checkmark-circle"/></svg>Validé</span>
+        <span class="float-tag d-cap" id="floatTag1"><svg class="ic"><use href="#i-checkmark"/></svg>Plus de légumes</span>
+        <span class="float-tag d-cap" id="floatTag2"><svg class="ic"><use href="#i-checkmark"/></svg>Hydratation</span>
+        <span class="d-touch" id="touch"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 0 · Hero ══ -->
+  <header class="chapter ch-hero hero" data-ch="0">
+    <div class="container">
+      <div class="hero-copy">
+        <h1>Les repas de vos clients en photo, <em>votre retour en un geste.</em></h1>
+        <p class="lede">Vos clients envoient chaque repas en photo depuis l’app. Vous le validez, ou vous le marquez à revoir avec une note. Le suivi continue entre les séances.</p>
+        <div class="hero-ctas">
+          <a href="/compte/?offre=decouverte" class="btn btn-primary">Commencer gratuitement<svg class="icon" aria-hidden="true"><use href="#i-arrow-forward"/></svg></a>
+          <a href="/contact/?sujet=demo" class="btn btn-ghost">Demander une démo</a>
+        </div>
+        <p class="hero-note">Gratuit avec un client, sans carte bancaire. L’app arrive bientôt sur iPhone et Android.</p>
+        <p class="scroll-cue"><svg class="icon" aria-hidden="true"><use href="#i-arrow-down"/></svg>Faites défiler pour voir l’app en action</p>
+      </div>
+    </div>
+  </header>
+
+  <!-- ══ 1 · La photo ══ -->
+  <section class="chapter" data-ch="1" id="comment" style="--len: 240" aria-labelledby="ch1-t">
+    <div class="step-copy"><div class="container"><div class="step-text">
+      <h2 id="ch1-t">Votre client photographie son repas.</h2>
+      <p>Il cadre son assiette, choisit le moment du repas et ajoute un mot s’il le souhaite. Pas de portions à peser : le repas arrive dans votre file en quelques secondes.</p>
+    </div></div></div>
+  </section>
+
+  <!-- ══ 2 · Vos clients ══ -->
+  <section class="chapter" data-ch="2" style="--len: 220" aria-labelledby="ch2-t">
+    <div class="step-copy"><div class="container"><div class="step-text">
+      <h2 id="ch2-t">Vous voyez d’un coup d’œil qui attend un retour.</h2>
+      <p>Chaque client a son fil privé, avec ses repas, vos validations et vos notes. Plus de captures WhatsApp ni d’applis éparpillées.</p>
+    </div></div></div>
+  </section>
+
+  <!-- ══ 3 · Valider ══ -->
+  <section class="chapter" data-ch="3" style="--len: 210" aria-labelledby="ch3-t">
+    <div class="step-copy"><div class="container"><div class="step-text">
+      <h2 id="ch3-t">Glissez à droite : le repas est validé.</h2>
+      <p>Les repas en attente forment une file. Un geste suffit, et le repas passe en validé chez votre client.</p>
+    </div></div></div>
+  </section>
+
+  <!-- ══ 4 · À revoir ══ -->
+  <section class="chapter" data-ch="4" style="--len: 290" aria-labelledby="ch4-t">
+    <div class="step-copy"><div class="container"><div class="step-text">
+      <h2 id="ch4-t">Glissez à gauche pour demander un ajustement.</h2>
+      <p>Vous choisissez des tags comme « Plus de légumes » et vous écrivez une note avec vos mots. Votre client sait quoi changer au prochain repas.</p>
+    </div></div></div>
+  </section>
+
+  <!-- ══ 5 · Le retour ══ -->
+  <section class="chapter" data-ch="5" style="--len: 200" aria-labelledby="ch5-t">
+    <div class="step-copy"><div class="container"><div class="step-text">
+      <h2 id="ch5-t">Votre client reçoit votre retour dans son fil.</h2>
+      <p>Il le retrouve sous la photo de son repas, avec vos tags et votre note, sans attendre la prochaine séance.</p>
+    </div></div></div>
+  </section>
+</div>
+
+<nav class="chapters" id="chapters" aria-label="Étapes de la démo">
+  <button type="button" data-go="1">Photo</button>
+  <button type="button" data-go="2">Vos clients</button>
+  <button type="button" data-go="3">Valider</button>
+  <button type="button" data-go="4">À revoir</button>
+  <button type="button" data-go="5">Le retour</button>
+</nav>
+
+<!-- ══ Bande photo full-bleed · le langage des pills, sur de la vraie photo ══ -->
+<div class="photo-band" aria-hidden="true">
+  <div class="band-track">
+    <div class="band-cell">
+      <img src="../assets/meals/smoothie-bowl-680.webp" alt="" loading="lazy" />
+      <span class="band-pill p-time"><svg class="icon" aria-hidden="true"><use href="#i-restaurant-outline"/></svg>Petit-déj · 07:50</span>
+      <span class="band-pill p-status ok"><svg class="icon" aria-hidden="true"><use href="#i-checkmark-circle"/></svg>Validé</span>
+    </div>
+    <div class="band-cell">
+      <img src="../assets/meals/grillade-riz-680.webp" alt="" loading="lazy" />
+      <span class="band-pill p-time"><svg class="icon" aria-hidden="true"><use href="#i-restaurant-outline"/></svg>Déjeuner · 12:30</span>
+      <span class="band-pill p-status ok"><svg class="icon" aria-hidden="true"><use href="#i-checkmark-circle"/></svg>Validé</span>
+    </div>
+    <div class="band-cell">
+      <img src="../assets/meals/poke-680.webp" alt="" loading="lazy" />
+      <span class="band-pill p-time"><svg class="icon" aria-hidden="true"><use href="#i-restaurant-outline"/></svg>Déjeuner · 13:20</span>
+      <span class="band-pill p-status wait"><svg class="icon" aria-hidden="true"><use href="#i-time-outline"/></svg>En attente</span>
+    </div>
+    <div class="band-cell">
+      <img src="../assets/meals/shakshuka-680.webp" alt="" loading="lazy" style="object-position: 35% 50%" />
+      <span class="band-pill p-time"><svg class="icon" aria-hidden="true"><use href="#i-restaurant-outline"/></svg>Dîner · 20:10</span>
+      <span class="band-pill p-status redo"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>À revoir</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══ Manifesto / voix ══ -->
+<section class="manifesto">
+  <div class="container manifesto-inner reveal">
+    <h2>Vous jugez chaque repas <em>avec votre méthode.</em></h2>
+    <p class="manifesto-lede">NutriNeo ne calcule aucun score et ne classe pas vos clients. L’app vous montre ce qu’ils mangent, que vous comptiez les macros ou non, et la décision vous revient.</p>
+  </div>
+</section>
+
+<!-- ══ Tarifs ══ -->
+<section id="tarifs" class="pricing">
+  <div class="container">
+    <div class="pricing-head reveal">
+      <div class="section-head">
+        <h2>Vous payez selon le nombre de clients suivis.</h2>
+        <p>Un client suivi gratuitement. Solo ou Pro quand vous en suivez davantage.</p>
+      </div>
+      <div class="billing-toggle" role="group" aria-label="Cycle de facturation" id="billingToggle">
+        <button class="toggle-btn" type="button" data-cycle="monthly" aria-pressed="false">Mensuel</button>
+        <button class="toggle-btn is-active" type="button" data-cycle="annual" aria-pressed="true">Annuel<span class="save-badge">2 mois offerts</span></button>
+      </div>
+    </div>
+
+    <p class="visually-hidden" aria-live="polite" id="billingStatus"></p>
+
+    <div class="plans">
+      <div class="plan reveal">
+        <h3 class="plan-name">Découverte</h3>
+        <p class="plan-cap">1 client actif</p>
+        <div class="plan-price">
+          <div class="price-row is-shown"><span class="price-amount">0 €</span><span class="price-suffix">pour toujours</span><small class="price-note">Sans carte bancaire</small></div>
+        </div>
+        <a class="btn btn-primary" href="/compte/?offre=decouverte">Commencer gratuitement</a>
+      </div>
+
+      <div class="plan reveal">
+        <h3 class="plan-name">Solo</h3>
+        <p class="plan-cap">Jusqu’à 8 clients actifs</p>
+        <div class="plan-price">
+          <div class="price-row is-monthly"><span class="price-amount">19 €</span><span class="price-suffix">/ mois</span></div>
+          <div class="price-row is-annual is-shown"><span class="price-amount">15,83 €</span><span class="price-suffix">/ mois</span><small class="price-note">Facturé 190 € par an</small></div>
+        </div>
+        <a class="btn btn-ghost" href="/compte/?offre=solo" data-plan-link="solo">Choisir Solo</a>
+      </div>
+
+      <div class="plan reveal">
+        <h3 class="plan-name">Pro</h3>
+        <p class="plan-cap">Jusqu’à 25 clients actifs</p>
+        <div class="plan-price">
+          <div class="price-row is-monthly"><span class="price-amount">39 €</span><span class="price-suffix">/ mois</span></div>
+          <div class="price-row is-annual is-shown"><span class="price-amount">32,50 €</span><span class="price-suffix">/ mois</span><small class="price-note">Facturé 390 € par an</small></div>
+        </div>
+        <a class="btn btn-ghost" href="/compte/?offre=pro" data-plan-link="pro">Choisir Pro</a>
+      </div>
+    </div>
+
+    <div class="plans-shared reveal">
+      <h3>Dans toutes les offres</h3>
+      <ul>
+        <li>Repas photographiés, sans limite</li>
+        <li>Validation d’un geste, retours avec tags et note</li>
+        <li>Un fil privé et un historique par client</li>
+        <li>Support par email</li>
+      </ul>
+      <p>Client actif : un client relié à votre compte. Seul leur nombre change d’une offre à l’autre.</p>
+    </div>
+
+    <ul class="guarantees reveal" aria-label="Nos engagements">
+      <li><strong>Sans engagement</strong><span>Le mensuel se résilie à tout moment. L’annuel est remboursé sous 30 jours. <a href="/cgv/">Voir les CGV</a></span></li>
+      <li><strong>Hébergeur français</strong><span>Les repas, les photos et vos échanges y sont stockés. <a href="/confidentialite/">Comment nous traitons vos données</a></span></li>
+      <li><strong>App gratuite pour vos clients</strong><span>Bientôt sur iPhone et Android. Ils s’inscrivent avec le code d’invitation que vous leur envoyez.</span></li>
+    </ul>
+
+    <p class="pricing-footnote reveal">Plus de 25 clients, ou un studio avec plusieurs coachs ? <a href="/contact/?sujet=plus-de-25">Écrivez-nous</a>, on trouve une formule.</p>
+  </div>
+</section>
+
+<!-- ══ FAQ ══ -->
+<section id="questions" class="faq">
+  <div class="container faq-inner">
+    <h2 class="reveal">Questions fréquentes</h2>
+    <div class="faq-list reveal">
+      <details>
+        <summary>Quand l’app est-elle disponible ?</summary>
+        <p>Elle est en cours de publication sur l’App Store et Google Play. Créez votre compte coach dès maintenant : on vous écrit dès qu’elle est disponible, et vous vous y connecterez avec le même email et le même mot de passe.</p>
+      </details>
+      <details>
+        <summary>Comment mes clients me rejoignent-ils ?</summary>
+        <p>Depuis l’app, vous saisissez l’email de votre client. Il reçoit un code d’invitation valable 7 jours, installe l’app gratuite et crée son compte avec ce code : il est alors relié au vôtre.</p>
+      </details>
+      <details>
+        <summary>Et si j’ai plus de clients que mon offre n’en permet ?</summary>
+        <p>Passez à l’offre supérieure : Découverte compte 1 client, Solo 8, Pro 25. Au-delà de 25, <a href="/contact/?sujet=plus-de-25">écrivez-nous</a>. Vous pouvez aussi retirer un client que vous ne suivez plus : sa place se libère aussitôt et il garde l’historique de vos échanges.</p>
+      </details>
+      <details>
+        <summary>Comment résilier ?</summary>
+        <p>Écrivez à <a href="mailto:contact@nutrineo.fit">contact@nutrineo.fit</a>. Le mensuel s’arrête au renouvellement suivant, sans frais, et vous gardez l’accès jusqu’à la fin du mois payé. L’annuel est remboursé en totalité si vous annulez dans les 30 jours suivant le paiement.</p>
+      </details>
+      <details>
+        <summary>Et si je passe à une offre plus petite ?</summary>
+        <p>Rien n’est supprimé. À la fin de la période payée, vous choisissez quels clients restent actifs. Les autres passent en pause : ils gardent leur historique mais n’envoient plus de repas, jusqu’à ce que vous les réactiviez.</p>
+      </details>
+      <details>
+        <summary>NutriNeo donne-t-il des conseils nutritionnels ?</summary>
+        <p>Non. NutriNeo transmet les repas et vos retours, rien de plus. Les conseils viennent de vous.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ══ CTA final ══ -->
+<section id="contact" class="cta-final">
+  <div class="container cta-inner reveal">
+    <div class="cta-copy">
+      <h2>Créez votre compte coach dès maintenant.</h2>
+      <p>L’app arrive bientôt sur iPhone et Android, et on vous écrit le jour de sa sortie. Votre premier client est suivi gratuitement, sans carte bancaire.</p>
+    </div>
+    <div class="cta-actions">
+      <a class="btn btn-inverse" href="/compte/?offre=decouverte">
+        Commencer gratuitement<svg class="icon" aria-hidden="true"><use href="#i-arrow-forward"/></svg>
+      </a>
+      <p class="cta-sub">Envie d’abord d’une démo ? <a href="/contact/?sujet=demo">Écrivez-nous</a></p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ══ Footer ══ -->
+<footer>
+  <div class="container footer-inner">
+    <a class="wordmark" href="#" aria-label="NutriNeo, retour en haut"><img class="wordmark-img" src="../assets/logo.svg" alt="NutriNeo" width="142" height="40" /></a>
+    <p class="footer-links"><span>© 2026 NutriNeo</span><a href="/compte/">Connexion</a><a href="mailto:contact@nutrineo.fit">contact@nutrineo.fit</a><a href="/societe/">La société</a><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><a href="/cgv/">CGV</a><a href="/suppression-compte/">Supprimer mon compte</a></p>
+    <p class="footer-company">NutriNeo est édité par <strong>IGED</strong>, SAS · SIRET 107 934 549 00018 · 138 avenue Victor Hugo, 75116 Paris, France</p>
+  </div>
+</footer>
+
+<script>
+  // Reveal on scroll · restrained, one-shot
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
+    }
+  }, { threshold: 0.18 });
+  document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+
+  const billingToggle = document.getElementById('billingToggle');
+  billingToggle.addEventListener('click', (evt) => {
+    const btn = evt.target.closest('.toggle-btn');
+    if (!btn) return;
+    const annual = btn.dataset.cycle === 'annual';
+    billingToggle.querySelectorAll('.toggle-btn').forEach((b) => {
+      b.classList.toggle('is-active', b === btn);
+      b.setAttribute('aria-pressed', String(b === btn));
+    });
+    document.querySelectorAll('.price-row.is-monthly').forEach((el) => el.classList.toggle('is-shown', !annual));
+    document.querySelectorAll('.price-row.is-annual').forEach((el) => el.classList.toggle('is-shown', annual));
+    document.getElementById('billingStatus').textContent = annual
+      ? 'Prix affichés en facturation annuelle, 2 mois offerts.'
+      : 'Prix affichés en facturation mensuelle.';
+    // Solo/Pro open the account page on that offer and cycle: sign up first, pay from the account
+    document.querySelectorAll('[data-plan-link]').forEach((a) => {
+      a.href = `/compte/?offre=${a.dataset.planLink}${annual ? '' : '&cycle=monthly'}`;
+    });
+  });
+</script>
+<script type="module" src="scene.js"></script>
+</body>
+</html>
