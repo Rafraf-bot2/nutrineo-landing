@@ -170,12 +170,15 @@ function buildBody() {
 if (gl) buildBody();
 
 // ── Layout: where the phone sits, per breakpoint ─────────────────────────
-let vw = 0, vh = 0, visH = 0, Dc = 2000, L = null, tops = [], heights = [];
+let vw = 0, vh = 0, visH = 0, viewH = 0, copyH = 0, Dc = 2000, L = null, tops = [], heights = [];
 
 function layout() {
+  const resized = vw !== stage.clientWidth || vh !== stage.clientHeight;
   vw = stage.clientWidth;
   vh = stage.clientHeight;
-  visH = Math.min(vh, window.innerHeight);
+  // Mobile toolbars open and close while scrolling: viewH eases to the new height (see frame)
+  if (resized || reduced) viewH = window.innerHeight;
+  visH = Math.min(vh, vw < 880 ? viewH : window.innerHeight);
   const mobile = vw < 880;
   if (!mobile) {
     const cw = Math.min(vw - 48, 1120), cl = (vw - cw) / 2;
@@ -186,11 +189,16 @@ function layout() {
       story: { cx: cl + cw * 0.73, cy: visH * 0.52, h, rx: -3, ry: -13, rz: 0 },
     };
   } else {
-    const h = Math.min(visH * 0.56, vw * 1.14, visH - 330);
+    // The phone takes the room left between the nav and the longest step text
+    const top = 80, gap = 26;
+    const textH = Math.max(...copies.map((c) => (c ? c.offsetHeight : 0)));
+    const room = Math.max(200, visH - top - gap - textH - 24);
+    const h = Math.min(room / 1.04, vw * 1.3);
+    story.style.setProperty('--copy-top', `${Math.round(top + h * 1.04 + gap)}px`);
     L = {
       mobile,
       hero: { cx: vw * 0.5, cy: visH + h * 0.12, h: h * 1.05, rx: -24, ry: -14, rz: 7 },
-      story: { cx: vw * 0.5, cy: 72 + h / 2 + 6, h, rx: -3, ry: -9, rz: 0 },
+      story: { cx: vw * 0.5, cy: top + h * 0.52, h, rx: -3, ry: -9, rz: 0 },
     };
   }
   const title = document.createRange();
@@ -202,12 +210,16 @@ function layout() {
   camera.aspect = vw / vh;
   camera.position.set(0, 0, Dc);
   camera.updateProjectionMatrix();
-  if (gl) gl.setSize(vw, vh, false);
-  cssRenderer.setSize(vw, vh);
+  if (resized) {
+    if (gl) gl.setSize(vw, vh, false);
+    cssRenderer.setSize(vw, vh);
+  }
 
   const y0 = window.scrollY;
   tops = chapters.map((c) => c.getBoundingClientRect().top + y0);
   heights = chapters.map((c) => c.offsetHeight);
+  copyH = document.querySelector('.step-copy').offsetHeight;
+  L.heroEnd = document.querySelector('.hero-note').getBoundingClientRect().bottom + y0;
   dirty = true;
 }
 
@@ -225,6 +237,8 @@ function poseAt(T, time, idle) {
   const k = easeInOut(range(T, 0.04, 0.92));
   const p = {};
   for (const key of ['cx', 'cy', 'h', 'rx', 'ry', 'rz']) p[key] = lerp(a[key], b[key], k);
+  // on mobile the phone never climbs over the hero text
+  if (L.mobile) p.cy = Math.max(p.cy, L.heroEnd - window.scrollY + 24 + p.h * 0.54);
   if (reduced) return p;
 
   // shutter: the phone dips a touch
@@ -512,8 +526,9 @@ function renderHud(T, p) {
     const node = copies[i];
     if (!node) return;
     const y = window.scrollY;
-    const rest = Math.min(Math.max(tops[i] - y, 0), tops[i] + heights[i] - visH - y) / visH; // 0 when settled
-    const a = rest >= 0 ? 1 - smoothstep(0.14, 0.34, rest) : 1 - smoothstep(L.mobile ? 0.03 : 0.1, L.mobile ? 0.14 : 0.3, -rest);
+    const rest = Math.min(Math.max(tops[i] - y, 0), tops[i] + heights[i] - copyH - y) / copyH; // 0 when settled
+    let a = rest >= 0 ? 1 - smoothstep(0.14, 0.34, rest) : 1 - smoothstep(L.mobile ? 0 : 0.1, L.mobile ? 0.045 : 0.3, -rest);
+    if (L.mobile && i === 1) a *= smoothstep(0.8, 0.94, T); // wait for the phone to be in place
     css(node, 'opacity', f(a));
   });
 
@@ -535,6 +550,12 @@ function frame(now) {
   running = false;
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  const easing = L.mobile && Math.abs(window.innerHeight - viewH) > 0.5;
+  if (easing) {
+    viewH = lerp(viewH, window.innerHeight, 1 - Math.exp(-dt * 10));
+    if (Math.abs(window.innerHeight - viewH) <= 0.5) viewH = window.innerHeight;
+    layout();
+  }
   const target = storyTime();
   if (reduced) curT = target;
   else {
@@ -545,7 +566,7 @@ function frame(now) {
   idleAmp += (idleTarget - idleAmp) * (1 - Math.exp(-dt * 1.5));
   if (booted && bootT < 1) bootT = Math.min(1, bootT + dt / 1.4);
 
-  const moving = curT !== target || idleAmp > 0.002 || (booted && bootT < 1);
+  const moving = easing || curT !== target || idleAmp > 0.002 || (booted && bootT < 1);
   if (moving || dirty) {
     const time = now / 1000;
     const p = poseAt(curT, time, idleAmp);
