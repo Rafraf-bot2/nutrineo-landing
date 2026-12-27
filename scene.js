@@ -193,6 +193,9 @@ function layout() {
       story: { cx: vw * 0.5, cy: 72 + h / 2 + 6, h, rx: -3, ry: -9, rz: 0 },
     };
   }
+  const title = document.createRange();
+  title.selectNodeContents(document.querySelector('.ch-hero h1'));
+  L.copyR = Math.max(0, ...[...title.getClientRects()].map(r => r.right)); // right edge of the headline text
   if (reduced) { L.hero.rx = L.story.rx; L.hero.ry = L.story.ry; L.hero.rz = 0; }
   // Camera distance chosen so the story size is drawn at z = 0
   Dc = (H * vh) / (2 * TAN * L.story.h);
@@ -482,9 +485,10 @@ function renderHud(T, p) {
   [[-0.62, -0.3, 0.9], [0.58, 0.02, 1.3], [-0.5, 0.33, 1.1]].forEach(([ox, oy, depth], i) => {
     const node = el.hChips[i];
     if (!node._w) { node._w = node.offsetWidth; node._h = node.offsetHeight; }
+    const x = clamp(c.x + ox * pw - node._w / 2, L.copyR + 12, vw - node._w - 10); // never over the title
     const a = L.mobile ? 0 : heroA * smoothstep(0.15 + i * 0.12, 0.6 + i * 0.12, bootT);
     css(node, 'opacity', f(a));
-    if (a > 0) css(node, 'transform', `translate3d(${f(c.x + ox * pw - node._w / 2)}px, ${f(c.y + oy * ph - node._h / 2 - T * 260 * depth)}px, 0)`);
+    if (a > 0) css(node, 'transform', `translate3d(${f(x)}px, ${f(c.y + oy * ph - node._h / 2 - T * 260 * depth)}px, 0)`);
   });
 
   // client or coach side, pinned near the phone's top corner
