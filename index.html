@@ -493,12 +493,12 @@
 
   /* ── Phones & tablets ─────────────────────────────────── */
   @media (max-width: 879px) {
-    .ch-hero { align-items: flex-start; padding-top: calc(68px + var(--space-8)); }
+    .ch-hero { align-items: flex-start; padding-top: calc(68px + var(--space-6)); }
     .hero h1 { font-size: clamp(34px, 9vw, 44px); }
     .hero .lede { font-size: 17px; }
     .hero-ctas { margin-top: var(--space-6); }
     .scroll-cue { display: none; }
-    .step-copy { align-items: flex-end; padding-bottom: calc(var(--space-8) + env(safe-area-inset-bottom)); }
+    .js .step-copy { align-items: flex-start; padding-top: var(--copy-top, 60vh); } /* set by scene.js, just under the phone */
     .step-text h2 { font-size: clamp(24px, 6.6vw, 30px); }
     .step-text p { margin-top: var(--space-3); font-size: 16px; line-height: 1.5; }
     .h-chip { display: none; }
